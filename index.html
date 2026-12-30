@@ -1,76 +1,1867 @@
-// Image ko upload se pehle WebP format mein compress karein (Max 1280px, ~72% quality)
-async function compressImage(file, maxWidth = 1280, quality = 0.72) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const reader = new FileReader();
-    reader.onload = (e) => { img.src = e.target.result; };
-    reader.onerror = reject;
-    img.onload = () => {
-      const canvas = document.createElement('canvas');
-      let { width, height } = img;
-      if (width > maxWidth) {
-        height = Math.round((height * maxWidth) / width);
-        width = maxWidth;
-      }
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, width, height);
-      canvas.toBlob(
-        (blob) => {
-          if (blob) resolve(blob);
-          else reject(new Error('Image compression failed'));
-        },
-        'image/webp',
-        quality
-      );
-    };
-    reader.readAsDataURL(file);
-  });
-}
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1f1a14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>सरस्वती पूजा समिति - बाघाकोल (बेला बिगहा) | आधिकारिक पोर्टल</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Supabase JS SDK v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- html2canvas for Certificate PNG Export -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 
-// Updated addWork(): Compress karke Supabase Storage mein upload karega
-async function addWork() {
-  const title = document.getElementById('wk-title').value.trim();
-  if (!title) return showToast('कृपया कार्य का नाम दर्ज करें');
-
-  const file = document.getElementById('wk-photo-file').files[0];
-  let photoUrl = '';
-
-  if (file) {
-    try {
-      showToast('⏳ फोटो कंप्रेस व अपलोड हो रही है...');
-      const compressedBlob = await compressImage(file, 1280, 0.72);
-      const filePath = `${ORG_ID}/${Date.now()}_${uid()}.webp`;
-
-      const { error: uploadError } = await sb.storage
-        .from('mandir-photos')
-        .upload(filePath, compressedBlob, {
-          contentType: 'image/webp',
-          upsert: false
-        });
-
-      if (uploadError) throw uploadError;
-
-      const { data: pubData } = sb.storage
-        .from('mandir-photos')
-        .getPublicUrl(filePath);
-
-      photoUrl = pubData.publicUrl;
-    } catch (err) {
-      console.error('Photo upload error:', err);
-      return showToast('❌ फोटो अपलोड विफल: ' + (err.message || 'Error'));
+  <style>
+    :root {
+      --primary: #b85c16;
+      --primary-dark: #8c410a;
+      --primary-soft: #fff3e6;
+      --gold: #d49b28;
+      --gold-dark: #9e6f12;
+      --gold-light: #f6e4b8;
+      --sidebar: #1f1a14;
+      --sidebar-hover: #2f261d;
+      --bg: #f8f5ee;
+      --surface: #ffffff;
+      --text: #1f1a14;
+      --muted: #6c6257;
+      --border: #e6dfd2;
+      --success: #1b6e41;
+      --success-bg: #e8f5ee;
+      --danger: #b83226;
+      --danger-bg: #fbeaea;
+      --warning: #b07410;
+      --warning-bg: #fdf5e4;
+      --radius: 14px;
+      --shadow: 0 6px 24px rgba(31, 26, 20, 0.06);
+      --header-h: 60px;
+      --bottom-nav-h: 68px;
+      --sidebar-w: 272px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
-  }
 
-  appState.works.push({
-    id: uid(),
-    title,
-    status: document.getElementById('wk-status').value,
-    progress: Math.min(100, Math.max(0, Number(document.getElementById('wk-progress').value) || 0)),
-    photo: photoUrl
-  });
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
-  closeModal('work-modal');
-  saveCloudData();
-}
+    html, body {
+      font-family: 'Noto Sans Devanagari', 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell { display: flex; min-height: 100vh; min-height: 100dvh; width: 100%; }
+
+    /* Sidebar Drawer */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--sidebar);
+      color: #f3ede2;
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 120;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      border-right: 1px solid rgba(212, 155, 40, 0.22);
+      padding-bottom: var(--safe-bottom);
+    }
+
+    .sidebar-brand {
+      padding: 18px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .brand-logo {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid var(--gold);
+      background: #fff;
+      flex-shrink: 0;
+    }
+
+    .brand-title { font-size: 14px; font-weight: 800; color: #fff; line-height: 1.25; }
+    .brand-sub { font-size: 11px; color: var(--gold-light); opacity: 0.92; }
+
+    .nav-list { padding: 12px 10px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 46px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      color: #d8d0c4;
+      background: transparent;
+      border: none;
+      width: 100%;
+      text-align: left;
+      font-size: 14px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .nav-item:hover { background: var(--sidebar-hover); color: #fff; }
+    .nav-item.active {
+      background: linear-gradient(135deg, var(--primary), #d47122);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(184, 92, 22, 0.35);
+    }
+    .nav-icon { font-size: 18px; width: 22px; text-align: center; flex-shrink: 0; }
+
+    .sidebar-footer {
+      padding: 14px 16px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 12px;
+      color: #b7ad9e;
+      text-align: center;
+    }
+
+    .backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(18, 14, 10, 0.55);
+      z-index: 110;
+      backdrop-filter: blur(2px);
+    }
+    .backdrop.show { display: block; }
+
+    /* Main Wrapper */
+    .main-wrap {
+      flex: 1;
+      margin-left: var(--sidebar-w);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      width: calc(100% - var(--sidebar-w));
+    }
+
+    /* Sticky Glass Header */
+    .top-header {
+      position: sticky;
+      top: 0;
+      z-index: 80;
+      min-height: var(--header-h);
+      background: rgba(248, 245, 238, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px clamp(12px, 2.5vw, 24px);
+      gap: 10px;
+    }
+
+    .header-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+    .menu-btn {
+      display: none;
+      min-width: 42px;
+      min-height: 42px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 20px;
+      cursor: pointer;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .page-title {
+      font-size: clamp(15px, 2.2vw, 19px);
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+
+    .sync-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: var(--success-bg);
+      color: var(--success);
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid rgba(27, 110, 65, 0.2);
+      white-space: nowrap;
+    }
+    .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+    .role-badge {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--gold-light);
+      color: #6b4b08;
+      border: 1px solid rgba(212, 155, 40, 0.45);
+      white-space: nowrap;
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .role-badge.super { background: linear-gradient(135deg, #2d2013, #4a3319); color: var(--gold-light); border-color: var(--gold); }
+    .role-badge.admin { background: var(--primary-soft); color: var(--primary-dark); border-color: rgba(184, 92, 22, 0.35); }
+
+    .content {
+      padding: clamp(12px, 2.5vw, 24px);
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 16px;
+      border-radius: 10px;
+      font-size: clamp(13px, 1.5vw, 14px);
+      font-weight: 700;
+      font-family: inherit;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.16s ease;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-gold { background: var(--gold); color: #1f1a14; }
+    .btn-gold:hover { filter: brightness(0.95); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline { background: var(--surface); border-color: var(--border); color: var(--text); }
+    .btn-outline:hover { background: var(--bg); }
+    .btn-sm { min-height: 36px; padding: 0 12px; font-size: 12px; border-radius: 8px; }
+
+    /* Hero Banner */
+    .hero-card {
+      background: linear-gradient(135deg, #2a1d12 0%, #5e2c0c 52%, #b85c16 100%);
+      color: #fff;
+      border-radius: 18px;
+      padding: clamp(18px, 3vw, 28px);
+      display: flex;
+      align-items: center;
+      gap: clamp(14px, 2.5vw, 24px);
+      box-shadow: 0 12px 30px rgba(94, 44, 12, 0.22);
+      border: 1px solid rgba(212, 155, 40, 0.35);
+      margin-bottom: clamp(14px, 2.2vw, 22px);
+    }
+    .hero-logo {
+      width: clamp(72px, 10vw, 100px);
+      height: clamp(72px, 10vw, 100px);
+      border-radius: 50%;
+      border: 3px solid var(--gold);
+      background: #fff;
+      object-fit: cover;
+      flex-shrink: 0;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    }
+    .hero-title { font-size: clamp(18px, 2.8vw, 26px); font-weight: 800; line-height: 1.25; }
+    .hero-sub { font-size: clamp(12.5px, 1.6vw, 14.5px); color: #f7e6c4; margin-top: 4px; }
+    .hero-actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; }
+
+    /* Fluid Grids */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: clamp(10px, 1.8vw, 16px);
+      margin-bottom: clamp(14px, 2.2vw, 22px);
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: clamp(14px, 2vw, 18px);
+      box-shadow: var(--shadow);
+      border-top: 4px solid var(--primary);
+      min-width: 0;
+    }
+    .stat-card.gold { border-top-color: var(--gold); }
+    .stat-card.green { border-top-color: var(--success); }
+    .stat-card.red { border-top-color: var(--danger); }
+    .stat-label { font-size: clamp(12px, 1.4vw, 13px); color: var(--muted); font-weight: 600; }
+    .stat-value { font-size: clamp(20px, 2.6vw, 28px); font-weight: 800; margin-top: 6px; color: var(--text); word-break: break-word; }
+    .stat-hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: clamp(14px, 2.2vw, 22px);
+      box-shadow: var(--shadow);
+      margin-bottom: clamp(14px, 2vw, 20px);
+      min-width: 0;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title { font-size: clamp(15px, 2vw, 17.5px); font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .header-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; width: 100%; justify-content: flex-end; }
+    @media (min-width: 640px) { .header-controls { width: auto; } }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: clamp(12px, 2vw, 16px); }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: clamp(12px, 2vw, 16px); }
+
+    /* Progress Bar */
+    .progress-track {
+      width: 100%;
+      height: 14px;
+      background: #efe8da;
+      border-radius: 999px;
+      overflow: hidden;
+      margin: 10px 0;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--primary), var(--gold));
+      border-radius: 999px;
+      transition: width 0.5s ease;
+    }
+
+    /* Mandir Building Gallery Card */
+    .work-photo {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      object-fit: cover;
+      border-radius: 10px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+      background: #f0e8d8;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 560px; }
+    th, td {
+      padding: 11px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 13.5px;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    th {
+      background: #f5efe4;
+      color: #4f4539;
+      font-weight: 700;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+    tr:hover td { background: #fcfaf5; }
+
+    /* Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .pill-success { background: var(--success-bg); color: var(--success); }
+    .pill-warning { background: var(--warning-bg); color: var(--warning); }
+    .pill-danger { background: var(--danger-bg); color: var(--danger); }
+    .pill-neutral { background: #efe9de; color: #544a3d; }
+
+    /* Forms */
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; min-width: 0; }
+    .form-group.full { grid-column: 1 / -1; }
+    label { font-size: 13px; font-weight: 700; color: #473e33; }
+    input, select, textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: inherit;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+    }
+    textarea { min-height: 88px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(184, 92, 22, 0.12); }
+
+    .password-wrap { position: relative; }
+    .password-wrap input { padding-right: 46px; }
+    .pw-toggle {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 38px;
+      height: 38px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 18px;
+    }
+
+    /* Responsive Royal Heritage A4 Certificate */
+    .cert-stage {
+      width: 100%;
+      padding: clamp(10px, 2vw, 18px);
+      background: #ebe3d3;
+      border-radius: 14px;
+      display: flex;
+      justify-content: center;
+      overflow: hidden;
+    }
+    .certificate-a4 {
+      width: 100%;
+      max-width: 794px;
+      background: radial-gradient(circle at top center, #fffef9 0%, #fbf4e1 65%, #f5e9cb 100%);
+      border: 4px solid #c99728;
+      outline: 2px solid #b8841d;
+      outline-offset: clamp(-14px, -1.8vw, -8px);
+      padding: clamp(24px, 5vw, 48px) clamp(18px, 6vw, 56px);
+      text-align: center;
+      color: #2b1d0f;
+      position: relative;
+      box-shadow: 0 18px 46px rgba(45, 30, 12, 0.18);
+    }
+    .cert-logo {
+      width: clamp(64px, 11vw, 96px);
+      height: clamp(64px, 11vw, 96px);
+      border-radius: 50%;
+      border: 3px solid #d49b28;
+      object-fit: cover;
+      background: #fff;
+      margin: 0 auto 10px;
+      display: block;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+    }
+    .cert-org { font-size: clamp(20px, 3.6vw, 30px); font-weight: 800; color: #9c610d; line-height: 1.25; }
+    .cert-loc { font-size: clamp(12.5px, 1.8vw, 15px); font-weight: 600; color: #5c4b36; margin-top: 4px; }
+    .cert-divider {
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent, #d49b28, transparent);
+      margin: 14px auto;
+      width: 82%;
+    }
+    .cert-subhead { font-size: clamp(11.5px, 1.6vw, 13.5px); font-weight: 700; color: #6e5a42; }
+    .cert-heading { font-size: clamp(20px, 3.5vw, 28px); font-weight: 800; color: #6b3b09; margin: 4px 0 8px; }
+    .cert-mantra { font-size: clamp(13px, 1.8vw, 15px); font-weight: 700; color: #8c5a14; margin-bottom: 4px; }
+    .cert-bless { font-size: clamp(12px, 1.6vw, 14px); color: #4f4030; margin-bottom: 18px; }
+
+    .cert-quote-box {
+      border: 1.8px dashed #c89835;
+      background: rgba(255, 253, 245, 0.85);
+      border-radius: 12px;
+      padding: clamp(14px, 2.8vw, 22px) clamp(14px, 3.2vw, 28px);
+      text-align: left;
+      font-size: clamp(13.5px, 2vw, 16.5px);
+      line-height: 1.9;
+      color: #2b1d0f;
+      margin-bottom: 18px;
+    }
+    .cert-donor-inline { font-weight: 800; color: #6e3508; }
+    .cert-amt-inline { font-weight: 800; color: #1b6e41; }
+
+    .cert-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      gap: 10px 18px;
+      font-size: clamp(12px, 1.6vw, 14px);
+      color: #4d3d2c;
+      margin-bottom: 24px;
+    }
+    .cert-sigs {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 14px;
+      margin-top: 20px;
+    }
+    .sig-box { flex: 1; min-width: 90px; text-align: center; }
+    .sig-line { border-top: 1.5px solid #594328; padding-top: 6px; font-size: clamp(10.5px, 1.4vw, 13px); font-weight: 700; color: #422c17; }
+    .cert-seal {
+      width: clamp(68px, 10vw, 92px);
+      height: clamp(68px, 10vw, 92px);
+      border-radius: 50%;
+      border: 3px double #b85c16;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(9px, 1.2vw, 11px);
+      font-weight: 800;
+      color: #b85c16;
+      transform: rotate(-10deg);
+      text-align: center;
+      padding: 4px;
+      background: rgba(255, 250, 236, 0.7);
+      flex-shrink: 0;
+    }
+
+    /* Mobile App-Like Bottom Navigation */
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      inset: auto 0 0 0;
+      height: calc(var(--bottom-nav-h) + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      z-index: 95;
+      justify-content: space-around;
+      align-items: center;
+      box-shadow: 0 -4px 18px rgba(31, 26, 20, 0.08);
+    }
+    .bnav-btn {
+      flex: 1;
+      height: 100%;
+      border: none;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .bnav-btn .bnav-icon { font-size: 20px; line-height: 1.1; }
+    .bnav-btn.active { color: var(--primary); }
+
+    /* Modals */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 15, 10, 0.62);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      backdrop-filter: blur(4px);
+    }
+    .modal-overlay.show { display: flex; }
+    .modal-box {
+      background: var(--surface);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 90dvh;
+      overflow-y: auto;
+      padding: clamp(16px, 3vw, 24px);
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .modal-close { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg); cursor: pointer; font-size: 18px; }
+
+    /* AI Chat */
+    .chat-box {
+      background: #fcfaf5;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      max-height: 50dvh;
+      min-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .chat-msg { padding: 10px 14px; border-radius: 12px; font-size: 14px; max-width: 88%; white-space: pre-wrap; word-break: break-word; }
+    .chat-msg.user { background: var(--primary); color: #fff; align-self: flex-end; border-bottom-right-radius: 2px; }
+    .chat-msg.ai { background: #fff; border: 1px solid var(--border); color: var(--text); align-self: flex-start; border-bottom-left-radius: 2px; }
+
+    /* Toast */
+    .toast-wrap { position: fixed; bottom: calc(var(--bottom-nav-h) + 16px + var(--safe-bottom)); right: 16px; left: 16px; z-index: 300; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+    .toast {
+      background: var(--sidebar);
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+      border-left: 4px solid var(--gold);
+      max-width: 100%;
+    }
+    @media (min-width: 821px) {
+      .toast-wrap { bottom: 20px; left: auto; }
+    }
+
+    .section { display: none; animation: fadeIn 0.2s ease; }
+    .section.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .hidden { display: none !important; }
+    .text-muted { color: var(--muted); }
+    .fw-bold { font-weight: 700; }
+
+    /* Tablet & Mobile Breakpoints */
+    @media (max-width: 820px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main-wrap { margin-left: 0; width: 100%; padding-bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 10px); }
+      .menu-btn { display: inline-flex; align-items: center; justify-content: center; }
+      .bottom-nav { display: flex; }
+      .sync-pill { display: none; }
+      .role-badge { display: none; }
+      .hero-card { flex-direction: column; text-align: center; }
+      .hero-actions { justify-content: center; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 480px) {
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hero-actions .btn { width: 100%; }
+      .header-controls > * { flex: 1 1 auto; }
+      .cert-sigs { justify-content: center; }
+    }
+
+    @media print {
+      body * { visibility: hidden; }
+      #certificate-print-area, #certificate-print-area * { visibility: visible; }
+      #certificate-print-area { position: fixed; inset: 0; margin: auto; box-shadow: none; max-width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar Drawer -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <img src="image_b20cf4.jpeg" alt="Logo" class="brand-logo" onerror="this.src='samiti_logo.png'" />
+        <div>
+          <div class="brand-title">सरस्वती पूजा समिति</div>
+          <div class="brand-sub">बाघाकोल (बेला बिगहा)</div>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="nav-list">
+        <button class="nav-item active" data-tab="dashboard"><span class="nav-icon">🏠</span> डैशबोर्ड</button>
+        <button class="nav-item" data-tab="donations"><span class="nav-icon">🙏</span> चंदा / दान रजिस्टर</button>
+        <button class="nav-item" data-tab="certificates"><span class="nav-icon">📜</span> आभार प्रमाणपत्र</button>
+        <button class="nav-item" data-tab="expenses"><span class="nav-icon">💸</span> खर्च एवं भुगतान</button>
+        <button class="nav-item" data-tab="works"><span class="nav-icon">🏗️</span> निर्माण कार्य व फोटो</button>
+        <button class="nav-item" data-tab="members"><span class="nav-icon">👥</span> समिति सदस्य</button>
+        <button class="nav-item" data-tab="meetings"><span class="nav-icon">📋</span> बैठक रिकॉर्ड</button>
+        <button class="nav-item" data-tab="notices"><span class="nav-icon">📢</span> समुदाय व सूचनाएं</button>
+        <button class="nav-item" data-tab="ai"><span class="nav-icon">🤖</span> AI एनालिटिक्स</button>
+        <button class="nav-item" data-tab="reports"><span class="nav-icon">📊</span> रिपोर्ट व बैकअप</button>
+        <button class="nav-item" data-tab="settings"><span class="nav-icon">⚙️</span> मंदिर सेटिंग</button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div>आधिकारिक प्रबंधन पोर्टल • v2.0</div>
+        <div id="sidebar-role-text" style="color:var(--gold-light);font-weight:700;margin-top:3px;">🌐 सार्वजनिक दर्शक</div>
+      </div>
+    </aside>
+
+    <div class="backdrop" id="backdrop" onclick="toggleSidebar(false)"></div>
+
+    <div class="main-wrap">
+      <header class="top-header">
+        <div class="header-left">
+          <button class="menu-btn" onclick="toggleSidebar(true)" aria-label="Menu">☰</button>
+          <div class="page-title" id="page-title">डैशबोर्ड</div>
+        </div>
+        <div class="header-right">
+          <span class="sync-pill"><span class="sync-dot"></span> लाइव सिंक</span>
+          <span class="role-badge" id="role-badge">🌐 सार्वजनिक दर्शक</span>
+          <button class="btn btn-outline btn-sm" id="auth-btn" onclick="openAuthModal()">लॉगिन</button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- 1. DASHBOARD -->
+        <section class="section active" id="tab-dashboard">
+          <div class="hero-card">
+            <img src="image_b20cf4.jpeg" alt="Saraswati Mata" class="hero-logo" onerror="this.src='samiti_logo.png'" />
+            <div style="min-width:0;flex:1;">
+              <div class="hero-title" id="hero-org-name">देवी मंदिर निर्माण समिति - बाघाकोल (बेला बिगहा)</div>
+              <div class="hero-sub" id="hero-org-loc">सरस्वती पूजा समिति • भव्य मंदिर निर्माण एवं दान कोष पारदर्शिता पोर्टल</div>
+              <div class="hero-actions">
+                <button class="btn btn-gold" onclick="openPublicDonateModal()">🙏 ऑनलाइन दान जमा करें</button>
+                <button class="btn btn-outline" style="background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="switchTab('works')">📸 निर्माण फोटो देखें</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="stats-grid">
+            <div class="stat-card green">
+              <div class="stat-label">कुल सत्यापित चंदा</div>
+              <div class="stat-value" id="stat-donations">₹0</div>
+              <div class="stat-hint">सत्यापित रसीदें</div>
+            </div>
+            <div class="stat-card red">
+              <div class="stat-label">कुल निर्माण खर्च</div>
+              <div class="stat-value" id="stat-expenses">₹0</div>
+              <div class="stat-hint">सभी श्रेणियां</div>
+            </div>
+            <div class="stat-card gold">
+              <div class="stat-label">उपलब्ध शेष</div>
+              <div class="stat-value" id="stat-balance">₹0</div>
+              <div class="stat-hint">आय − व्यय</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">कुल दानदाता</div>
+              <div class="stat-value" id="stat-donors">0</div>
+              <div class="stat-hint">सत्यापित सहयोगी</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🎯 मंदिर निर्माण लक्ष्य प्रगति</div>
+              <div class="fw-bold" id="goal-text">₹0 / ₹5,00,000 (0%)</div>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="goal-bar" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">🙏 हाल के सत्यापित दान</div>
+                <button class="btn btn-outline btn-sm" onclick="switchTab('donations')">सभी देखें</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>तारीख</th><th>दानदाता</th><th>राशि</th></tr></thead>
+                  <tbody id="recent-donations-body"></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">🏗️ सक्रिय निर्माण चरण</div>
+                <button class="btn btn-outline btn-sm" onclick="switchTab('works')">विवरण व फोटो</button>
+              </div>
+              <div id="active-works-preview"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. DONATIONS REGISTER -->
+        <section class="section" id="tab-donations">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🙏 चंदा / दान रजिस्टर</div>
+              <div class="header-controls">
+                <input type="text" id="donation-search" placeholder="दानदाता या रसीद खोजें..." oninput="renderDonations()" style="min-width:180px;flex:1;min-height:40px;" />
+                <button class="btn btn-primary btn-sm admin-only hidden" onclick="openDonationModal()">+ नया दान</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>तारीख</th>
+                    <th>दानदाता का नाम</th>
+                    <th>राशि</th>
+                    <th>रसीद सं.</th>
+                    <th>माध्यम</th>
+                    <th>स्थिति</th>
+                    <th class="admin-only hidden">क्रिया</th>
+                  </tr>
+                </thead>
+                <tbody id="donations-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. APPRECIATION CERTIFICATES -->
+        <section class="section" id="tab-certificates">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📜 आभार एवं अभिनंदन पत्र</div>
+              <div class="header-controls">
+                <select id="cert-donor-select" onchange="onCertDonorChange()" style="min-width:160px;min-height:40px;"></select>
+                <select id="cert-honorific-select" onchange="renderCertificate()" style="min-width:130px;min-height:40px;">
+                  <option value="श्री">Male → श्री</option>
+                  <option value="श्रीमती">Female → श्रीमती</option>
+                  <option value="सुश्री">Female → सुश्री</option>
+                </select>
+                <button class="btn btn-primary btn-sm" onclick="downloadCertificatePNG()">📥 PNG</button>
+                <button class="btn btn-outline btn-sm" onclick="window.print()">🖨️ PDF</button>
+                <button class="btn btn-success btn-sm" onclick="shareCertificateWhatsApp()">💬 शेयर</button>
+              </div>
+            </div>
+
+            <div class="cert-stage">
+              <div class="certificate-a4" id="certificate-print-area">
+                <img src="image_b20cf4.jpeg" alt="Logo" class="cert-logo" onerror="this.src='samiti_logo.png'" />
+                <div class="cert-org" id="cert-org-name">देवी मंदिर निर्माण समिति</div>
+                <div class="cert-loc" id="cert-org-loc">स्थान: बाघाकोल (बेला बिगहा)</div>
+                <div class="cert-divider"></div>
+                <div class="cert-subhead">आधिकारिक दान सम्मान पत्र</div>
+                <div class="cert-heading">आभार एवं अभिनंदन पत्र</div>
+                <div class="cert-mantra">॥ ॐ श्री सरस्वती नमः ॥</div>
+                <div class="cert-bless">मां भवानी एवं भगवती सरस्वती की असीम अनुकंपा आप और आपके परिवार पर सदैव बनी रहे।</div>
+
+                <div class="cert-quote-box">
+                  यह सम्मान पत्र अत्यंत आदरपूर्वक
+                  <span class="cert-donor-inline" id="cert-donor-full">श्री बिजेन्दर सिंह</span>
+                  को मंदिर निर्माण कार्य हेतु उनके द्वारा दिए गए
+                  <span class="cert-amt-inline" id="cert-amount">₹5,000</span>
+                  (शब्दों में: <strong id="cert-amount-words">पांच हजार रुपये मात्र</strong>)
+                  के पावन दान हेतु प्रदान किया जाता है।
+                </div>
+
+                <div class="cert-meta">
+                  <div>रसीद संख्या: <strong id="cert-receipt">REC-23</strong></div>
+                  <div>|</div>
+                  <div>तिथि: <strong id="cert-date">17 दिस॰ 2026</strong></div>
+                </div>
+
+                <div class="cert-sigs">
+                  <div class="sig-box"><div class="sig-line" id="cert-sig-president">अध्यक्ष</div></div>
+                  <div class="cert-seal">अधिकृत डिजिटल मुहर<br/>बाघाकोल</div>
+                  <div class="sig-box"><div class="sig-line" id="cert-sig-secretary">सचिव</div></div>
+                  <div class="sig-box"><div class="sig-line" id="cert-sig-treasurer">कोषाध्यक्ष</div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. EXPENSES & PAYMENTS -->
+        <section class="section" id="tab-expenses">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">💸 खर्च एवं भुगतान रजिस्टर</div>
+              <button class="btn btn-primary btn-sm admin-only hidden" onclick="openExpenseModal()">+ नया खर्च</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>तारीख</th>
+                    <th>श्रेणी</th>
+                    <th>विवरण</th>
+                    <th>राशि</th>
+                    <th class="admin-only hidden">क्रिया</th>
+                  </tr>
+                </thead>
+                <tbody id="expenses-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. CONSTRUCTION PROGRESS & PHOTOS -->
+        <section class="section" id="tab-works">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🏗️ निर्माण कार्य व मंदिर फोटो</div>
+              <button class="btn btn-primary btn-sm admin-only hidden" onclick="openWorkModal()">+ कार्य / फोटो</button>
+            </div>
+            <div class="grid-2" id="works-list"></div>
+          </div>
+        </section>
+
+        <!-- 6. COMMITTEE MEMBERS -->
+        <section class="section" id="tab-members">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">👥 समिति सदस्य</div>
+              <button class="btn btn-primary btn-sm admin-only hidden" onclick="openMemberModal()">+ सदस्य जोड़ें</button>
+            </div>
+            <div class="grid-3" id="members-list"></div>
+          </div>
+        </section>
+
+        <!-- 7. MEETING RECORDS -->
+        <section class="section" id="tab-meetings">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📋 बैठक रिकॉर्ड</div>
+              <button class="btn btn-primary btn-sm admin-only hidden" onclick="openMeetingModal()">+ बैठक दर्ज करें</button>
+            </div>
+            <div id="meetings-list"></div>
+          </div>
+        </section>
+
+        <!-- 8. COMMUNITY NOTICES -->
+        <section class="section" id="tab-notices">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">📢 समुदाय व सूचनाएं</div>
+              <button class="btn btn-primary btn-sm admin-only hidden" onclick="openNoticeModal()">+ सूचना प्रकाशित करें</button>
+            </div>
+            <div class="grid-2" id="notices-list"></div>
+          </div>
+        </section>
+
+        <!-- 9. AI ANALYTICS -->
+        <section class="section" id="tab-ai">
+          <div class="card">
+            <div class="card-header">
+              <div class="card-title">🤖 AI वित्तीय विश्लेषक</div>
+              <button class="btn btn-gold btn-sm" onclick="generateAIHealthReport()">⚡ तुरंत रिपोर्ट</button>
+            </div>
+            <div class="chat-box" id="ai-chat-box">
+              <div class="chat-msg ai">नमस्ते! मैं सरस्वती पूजा समिति (बाघाकोल) का AI विश्लेषक हूँ। आप मुझसे चंदा, खर्च, बैलेंस या निर्माण प्रगति के बारे में कुछ भी पूछ सकते हैं।</div>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="ai-prompt" placeholder="अपना प्रश्न लिखें..." onkeydown="if(event.key==='Enter') sendAIChat()" />
+              <button class="btn btn-primary" onclick="sendAIChat()">भेजें</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 10. REPORTS & BACKUP -->
+        <section class="section" id="tab-reports">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><div class="card-title">📊 CSV एक्सपोर्ट (Excel)</div></div>
+              <p class="text-muted" style="font-size:13.5px;margin-bottom:14px;">UTF-8 BOM एन्कोडिंग के साथ Excel में हिंदी फ़ॉन्ट सही खुलता है।</p>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button class="btn btn-success" onclick="exportCSV('donations')">📥 दान CSV</button>
+                <button class="btn btn-primary" onclick="exportCSV('expenses')">📥 खर्च CSV</button>
+              </div>
+            </div>
+
+            <div class="card admin-only hidden">
+              <div class="card-header"><div class="card-title">☁️ JSON बैकअप व रीस्टोर</div></div>
+              <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                <button class="btn btn-gold" onclick="exportJSONBackup()">💾 बैकअप डाउनलोड</button>
+                <label class="btn btn-outline" style="cursor:pointer;">
+                  📂 रीस्टोर करें
+                  <input type="file" accept=".json" style="display:none;" onchange="importJSONBackup(event)" />
+                </label>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 11. SETTINGS -->
+        <section class="section" id="tab-settings">
+          <div class="card">
+            <div class="card-header"><div class="card-title">⚙️ मंदिर व समिति सेटिंग</div></div>
+            <div class="form-grid">
+              <div class="form-group"><label>समिति / मंदिर का नाम</label><input id="set-name" /></div>
+              <div class="form-group"><label>स्थान (Location)</label><input id="set-loc" /></div>
+              <div class="form-group"><label>निर्माण लक्ष्य बजट (₹)</label><input id="set-target" type="number" /></div>
+              <div class="form-group"><label>संपर्क नंबर</label><input id="set-phone" /></div>
+              <div class="form-group"><label>अध्यक्ष का नाम</label><input id="set-president" /></div>
+              <div class="form-group"><label>सचिव का नाम</label><input id="set-secretary" /></div>
+              <div class="form-group"><label>कोषाध्यक्ष का नाम</label><input id="set-treasurer" /></div>
+              <div class="form-group full"><label>पूरा पता</label><textarea id="set-address"></textarea></div>
+            </div>
+            <button class="btn btn-primary admin-only hidden" onclick="saveSettings()">💾 सेटिंग सुरक्षित करें</button>
+          </div>
+
+          <div class="card super-only hidden">
+            <div class="card-header"><div class="card-title">👑 Super Admin Access Portal</div></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+              <input id="new-admin-uuid" placeholder="Supabase User UUID दर्ज करें..." style="flex:1;min-width:200px;" />
+              <button class="btn btn-gold" onclick="grantAdminRole()">⭐ एडमिन बनाएं</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>User UUID</th><th>भूमिका</th><th>क्रिया</th></tr></thead>
+                <tbody id="admin-list-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile App-Like Bottom Navigation -->
+  <nav class="bottom-nav" id="bottom-nav">
+    <button class="bnav-btn active" data-tab="dashboard" onclick="switchTab('dashboard')"><span class="bnav-icon">🏠</span>होम</button>
+    <button class="bnav-btn" data-tab="donations" onclick="switchTab('donations')"><span class="bnav-icon">🙏</span>दान</button>
+    <button class="bnav-btn" data-tab="works" onclick="switchTab('works')"><span class="bnav-icon">🏗️</span>निर्माण</button>
+    <button class="bnav-btn" data-tab="certificates" onclick="switchTab('certificates')"><span class="bnav-icon">📜</span>प्रमाणपत्र</button>
+    <button class="bnav-btn" onclick="toggleSidebar(true)"><span class="bnav-icon">☰</span>मेनू</button>
+  </nav>
+
+  <!-- Modals -->
+  <div class="modal-overlay" id="auth-modal">
+    <div class="modal-box" style="max-width:420px;">
+      <div class="modal-head"><h3>🔐 एडमिन लॉगिन</h3><button class="modal-close" onclick="closeModal('auth-modal')">×</button></div>
+      <div class="form-group"><label>ईमेल (Email)</label><input type="email" id="login-email" placeholder="example@gmail.com" /></div>
+      <div class="form-group">
+        <label>पासवर्ड (Password)</label>
+        <div class="password-wrap">
+          <input type="password" id="login-password" placeholder="••••••••" />
+          <button type="button" class="pw-toggle" onclick="togglePasswordVisibility()">👁️</button>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="handleLogin()">लॉगिन करें</button>
+      <p id="auth-error" style="color:var(--danger);font-size:13px;margin-top:10px;"></p>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="public-donate-modal">
+    <div class="modal-box">
+      <div class="modal-head"><h3>🙏 ऑनलाइन दान सूचना जमा करें</h3><button class="modal-close" onclick="closeModal('public-donate-modal')">×</button></div>
+      <div class="form-grid">
+        <div class="form-group"><label>आपका नाम *</label><input id="pd-name" /></div>
+        <div class="form-group"><label>संबोधन (लिंग)</label>
+          <select id="pd-gender"><option value="male">पुरुष (श्री)</option><option value="female">महिला (श्रीमती)</option><option value="unmarried">सुश्री</option></select>
+        </div>
+        <div class="form-group"><label>राशि (₹) *</label><input id="pd-amount" type="number" /></div>
+        <div class="form-group"><label>मोबाइल नंबर (गोपनीय)</label><input id="pd-phone" /></div>
+        <div class="form-group"><label>UTR / रेफरेंस नं.</label><input id="pd-utr" /></div>
+        <div class="form-group full"><label>पता / टिप्पणी</label><textarea id="pd-note"></textarea></div>
+      </div>
+      <button class="btn btn-gold" style="width:100%;" onclick="submitPublicDonation()">जमा करें एवं ट्रैकिंग टोकन पाएं</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="donation-modal">
+    <div class="modal-box">
+      <div class="modal-head"><h3>+ नया दान दर्ज करें</h3><button class="modal-close" onclick="closeModal('donation-modal')">×</button></div>
+      <div class="form-grid">
+        <div class="form-group"><label>दानदाता का नाम *</label><input id="dn-name" /></div>
+        <div class="form-group"><label>लिंग / संबोधन</label>
+          <select id="dn-gender"><option value="male">पुरुष (श्री)</option><option value="female">महिला (श्रीमती)</option><option value="unmarried">महिला (सुश्री)</option></select>
+        </div>
+        <div class="form-group"><label>राशि (₹) *</label><input id="dn-amount" type="number" /></div>
+        <div class="form-group"><label>तारीख</label><input id="dn-date" type="date" /></div>
+        <div class="form-group"><label>रसीद सं.</label><input id="dn-receipt" placeholder="Auto" /></div>
+        <div class="form-group"><label>भुगतान माध्यम</label>
+          <select id="dn-method"><option>UPI</option><option>नकद (Cash)</option><option>बैंक ट्रांसफर</option></select>
+        </div>
+        <div class="form-group"><label>स्थिति</label>
+          <select id="dn-verified"><option value="true">सत्यापित (Published)</option><option value="false">लंबित (Pending)</option></select>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="addDonation()">सहेजें</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="expense-modal">
+    <div class="modal-box">
+      <div class="modal-head"><h3>+ नया खर्च दर्ज करें</h3><button class="modal-close" onclick="closeModal('expense-modal')">×</button></div>
+      <div class="form-grid">
+        <div class="form-group"><label>तारीख</label><input id="ex-date" type="date" /></div>
+        <div class="form-group"><label>श्रेणी</label>
+          <select id="ex-cat"><option>सामग्री (Material)</option><option>मजदूरी (Labor)</option><option>परिवहन (Transport)</option><option>पूजा/आयोजन (Rituals)</option><option>अन्य (Others)</option></select>
+        </div>
+        <div class="form-group"><label>राशि (₹) *</label><input id="ex-amount" type="number" /></div>
+        <div class="form-group full"><label>विवरण *</label><textarea id="ex-desc"></textarea></div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="addExpense()">सहेजें</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="work-modal">
+    <div class="modal-box">
+      <div class="modal-head"><h3>+ निर्माण कार्य / फोटो जोड़ें</h3><button class="modal-close" onclick="closeModal('work-modal')">×</button></div>
+      <div class="form-grid">
+        <div class="form-group full"><label>कार्य का नाम *</label><input id="wk-title" placeholder="जैसे: मुख्य गुंबद निर्माण" /></div>
+        <div class="form-group"><label>स्थिति</label>
+          <select id="wk-status"><option>योजित (Planned)</option><option>प्रगति पर (In Progress)</option><option>पूर्ण (Completed)</option></select>
+        </div>
+        <div class="form-group"><label>प्रगति (%)</label><input id="wk-progress" type="number" min="0" max="100" value="0" /></div>
+        <div class="form-group full"><label>मंदिर की फोटो अपलोड करें (वैकल्पिक)</label><input id="wk-photo-file" type="file" accept="image/*" /></div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="addWork()">सहेजें</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="member-modal">
+    <div class="modal-box">
+      <div class="modal-head"><h3>+ समिति सदस्य जोड़ें</h3><button class="modal-close" onclick="closeModal('member-modal')">×</button></div>
+      <div class="form-grid">
+        <div class="form-group"><label>नाम *</label><input id="mb-name" /></div>
+        <div class="form-group"><label>पद</label>
+          <select id="mb-role"><option>अध्यक्ष</option><option>उपाध्यक्ष</option><option>सचिव</option><option>कोषाध्यक्ष</option><option>संरक्षक</option><option>सदस्य</option></select>
+        </div>
+        <div class="form-group"><label>मोबाइल</label><input id="mb-phone" /></div>
+        <div class="form-group"><label>सार्वजनिक दिखाएं?</label>
+          <select id="mb-public"><option value="true">हाँ</option><option value="false">नहीं</option></select>
+        </div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="addMember()">सहेजें</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="meeting-modal">
+    <div class="modal-box">
+      <div class="modal-head"><h3>+ बैठक रिकॉर्ड दर्ज करें</h3><button class="modal-close" onclick="closeModal('meeting-modal')">×</button></div>
+      <div class="form-grid">
+        <div class="form-group"><label>तारीख</label><input id="mt-date" type="date" /></div>
+        <div class="form-group"><label>स्थान</label><input id="mt-loc" value="बाघाकोल मंदिर परिसर" /></div>
+        <div class="form-group"><label>अगली बैठक तिथि</label><input id="mt-next" type="date" /></div>
+        <div class="form-group full"><label>मुख्य निर्णय *</label><textarea id="mt-decisions"></textarea></div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="addMeeting()">सहेजें</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay" id="notice-modal">
+    <div class="modal-box">
+      <div class="modal-head"><h3>+ सूचना प्रकाशित करें</h3><button class="modal-close" onclick="closeModal('notice-modal')">×</button></div>
+      <div class="form-grid">
+        <div class="form-group full"><label>शीर्षक *</label><input id="nt-title" /></div>
+        <div class="form-group"><label>श्रेणी</label><select id="nt-cat"><option>सामान्य</option><option>पूजा कार्यक्रम</option><option>निर्माण</option><option>आपातकालीन</option></select></div>
+        <div class="form-group"><label>तारीख</label><input id="nt-date" type="date" /></div>
+        <div class="form-group full"><label>विवरण *</label><textarea id="nt-content"></textarea></div>
+      </div>
+      <button class="btn btn-primary" style="width:100%;" onclick="addNotice()">प्रकाशित करें</button>
+    </div>
+  </div>
+
+  <div class="toast-wrap" id="toast-wrap"></div>
+
+  <script>
+    const SUPABASE_URL = 'https://gqafkqrxlheqkimbiwyb.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable__vChhnt9fq04yr2SC7Igiw_N_xunUma';
+    const ORG_ID = '2cd73205-da29-4844-a67e-76dca9bce645';
+    const MASTER_SUPER_ADMIN_ID = '357f2d7f-186b-4119-9fec-7447fb3821de';
+    const MASTER_SUPER_ADMIN_EMAIL = 'princekumarr174@gmail.com';
+
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let currentUser = null;
+    let userRole = 'public';
+    let memberships = [];
+
+    const DEFAULT_STATE = {
+      settings: {
+        name: 'देवी मंदिर निर्माण समिति',
+        location: 'बाघाकोल (बेला बिगहा)',
+        targetBudget: 500000,
+        phone: '',
+        president: 'अध्यक्ष जी',
+        secretary: 'सचिव जी',
+        treasurer: 'कोषाध्यक्ष जी',
+        address: 'बाघाकोल (बेला बिगहा), बिहार'
+      },
+      donations: [],
+      expenses: [],
+      works: [],
+      members: [],
+      meetings: [],
+      notices: []
+    };
+
+    let appState = structuredClone(DEFAULT_STATE);
+
+    const uid = () => 'id_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    const fmtINR = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
+    const todayISO = () => new Date().toISOString().split('T')[0];
+
+    function getHonorific(gender) {
+      if (gender === 'female') return 'श्रीमती';
+      if (gender === 'unmarried') return 'सुश्री';
+      return 'श्री';
+    }
+
+    function showToast(msg) {
+      const wrap = document.getElementById('toast-wrap');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.textContent = msg;
+      wrap.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function numToHindiWords(num) {
+      num = Math.floor(Number(num) || 0);
+      if (num === 0) return 'शून्य रुपये मात्र';
+      const ones = ['', 'एक', 'दो', 'तीन', 'चार', 'पांच', 'छह', 'सात', 'आठ', 'नौ', 'दस',
+        'ग्यारह', 'बारह', 'तेरह', 'चौदह', 'पंद्रह', 'सोलह', 'सत्रह', 'अठारह', 'उन्नीस', 'बीस'];
+      const tens = ['', '', 'बीस', 'तीस', 'चालीस', 'पचास', 'साठ', 'सत्तर', 'अस्सी', 'नब्बे'];
+      const twoDigit = (n) => {
+        if (n <= 20) return ones[n];
+        const t = Math.floor(n / 10), o = n % 10;
+        return tens[t] + (o ? ' ' + ones[o] : '');
+      };
+      let str = '';
+      const crore = Math.floor(num / 10000000); num %= 10000000;
+      const lakh = Math.floor(num / 100000); num %= 100000;
+      const thousand = Math.floor(num / 1000); num %= 1000;
+      const hundred = Math.floor(num / 100); num %= 100;
+      if (crore) str += twoDigit(crore) + ' करोड़ ';
+      if (lakh) str += twoDigit(lakh) + ' लाख ';
+      if (thousand) str += twoDigit(thousand) + ' हजार ';
+      if (hundred) str += ones[hundred] + ' सौ ';
+      if (num) str += twoDigit(num) + ' ';
+      return (str.trim() + ' रुपये मात्र');
+    }
+
+    function mergeById(arrA = [], arrB = []) {
+      const map = new Map();
+      [...arrA, ...arrB].forEach(item => {
+        if (item && item.id) map.set(item.id, { ...(map.get(item.id) || {}), ...item });
+      });
+      return Array.from(map.values());
+    }
+
+    function mergeDbStates(privateState, publicState) {
+      const p = privateState || {};
+      const pub = publicState || {};
+      return {
+        settings: { ...DEFAULT_STATE.settings, ...(pub.settings || {}), ...(p.settings || {}) },
+        donations: mergeById(pub.donations, p.donations).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+        expenses: mergeById(pub.expenses, p.expenses).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+        works: mergeById(pub.works, p.works),
+        members: mergeById(pub.members, p.members),
+        meetings: mergeById(pub.meetings, p.meetings).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
+        notices: mergeById(pub.notices, p.notices).sort((a, b) => (b.date || '').localeCompare(a.date || ''))
+      };
+    }
+
+    function sanitizeForPublic(state) {
+      return {
+        settings: { ...state.settings },
+        donations: (state.donations || []).filter(d => d.verified !== false).map(d => ({
+          id: d.id, name: d.name, gender: d.gender || 'male', amount: d.amount, date: d.date, receipt: d.receipt, method: d.method, verified: true
+        })),
+        expenses: (state.expenses || []).map(e => ({
+          id: e.id, date: e.date, category: e.category, description: e.description, amount: e.amount
+        })),
+        works: state.works || [],
+        members: (state.members || []).map(m => ({
+          id: m.id, name: m.name, role: m.role, public_contact: m.public_contact,
+          phone: m.public_contact ? m.phone : ''
+        })),
+        meetings: (state.meetings || []).map(mt => ({
+          id: mt.id, date: mt.date, location: mt.location, decisions: mt.decisions, nextDate: mt.nextDate
+        })),
+        notices: state.notices || []
+      };
+    }
+
+    async function loadCloudData() {
+      try {
+        const [{ data: pubRow }, privRes] = await Promise.all([
+          sb.from('public_state').select('data').eq('org_id', ORG_ID).maybeSingle(),
+          userRole !== 'public'
+            ? sb.from('app_state').select('data').eq('org_id', ORG_ID).maybeSingle()
+            : Promise.resolve({ data: null })
+        ]);
+        appState = mergeDbStates(privRes?.data?.data, pubRow?.data);
+        renderAll();
+      } catch (err) {
+        console.error('Sync error:', err);
+      }
+    }
+
+    async function saveCloudData() {
+      if (userRole === 'public') return showToast('केवल एडमिन डेटा सहेज सकते हैं');
+      const publicPayload = sanitizeForPublic(appState);
+      try {
+        const { error: rpcErr } = await sb.rpc('admin_save_states', {
+          p_org_id: ORG_ID,
+          p_app_state: appState,
+          p_public_state: publicPayload
+        });
+        if (rpcErr) throw rpcErr;
+        showToast('✅ डेटा क्लाउड पर सुरक्षित हो गया!');
+      } catch {
+        await Promise.all([
+          sb.from('app_state').upsert({ org_id: ORG_ID, data: appState, updated_at: new Date().toISOString() }),
+          sb.from('public_state').upsert({ org_id: ORG_ID, data: publicPayload, updated_at: new Date().toISOString() })
+        ]);
+        showToast('✅ डेटा सिंक हो गया!');
+      }
+      renderAll();
+    }
+
+    function initRealtime() {
+      sb.channel('samiti-realtime-' + ORG_ID)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state', filter: `org_id=eq.${ORG_ID}` }, () => loadCloudData())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'public_state', filter: `org_id=eq.${ORG_ID}` }, () => loadCloudData())
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'donation_submissions', filter: `org_id=eq.${ORG_ID}` }, () => showToast('🔔 नया ऑनलाइन दान अनुरोध प्राप्त हुआ!'))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'memberships', filter: `org_id=eq.${ORG_ID}` }, () => loadMemberships())
+        .subscribe();
+    }
+
+    function togglePasswordVisibility() {
+      const inp = document.getElementById('login-password');
+      inp.type = inp.type === 'password' ? 'text' : 'password';
+    }
+
+    function openAuthModal() {
+      if (currentUser) {
+        sb.auth.signOut().then(() => {
+          currentUser = null;
+          userRole = 'public';
+          updateRoleUI();
+          loadCloudData();
+          showToast('लॉगआउट सफल');
+        });
+        return;
+      }
+      document.getElementById('auth-modal').classList.add('show');
+    }
+
+    async function handleLogin() {
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-password').value;
+      const errEl = document.getElementById('auth-error');
+      errEl.textContent = '';
+      const { data, error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) { errEl.textContent = 'लॉगिन विफल: ' + error.message; return; }
+      currentUser = data.user;
+      await resolveUserRole();
+      closeModal('auth-modal');
+      await loadCloudData();
+      showToast('स्वागत है!');
+    }
+
+    async function resolveUserRole() {
+      if (!currentUser) { userRole = 'public'; updateRoleUI(); return; }
+      if (currentUser.id === MASTER_SUPER_ADMIN_ID || currentUser.email === MASTER_SUPER_ADMIN_EMAIL) {
+        userRole = 'master_admin';
+      } else {
+        const { data } = await sb.from('memberships').select('role').eq('org_id', ORG_ID).eq('user_id', currentUser.id).maybeSingle();
+        userRole = (data?.role === 'super_admin') ? 'master_admin' : (data?.role === 'admin' ? 'admin' : 'public');
+      }
+      updateRoleUI();
+      if (userRole === 'master_admin') loadMemberships();
+    }
+
+    function updateRoleUI() {
+      const badge = document.getElementById('role-badge');
+      const sText = document.getElementById('sidebar-role-text');
+      const authBtn = document.getElementById('auth-btn');
+      badge.className = 'role-badge';
+      if (userRole === 'master_admin') {
+        badge.textContent = '👑 Master Super Admin (स्वामी)';
+        badge.classList.add('super');
+        sText.textContent = '👑 Master Super Admin (स्वामी)';
+      } else if (userRole === 'admin') {
+        badge.textContent = '⭐ समिति एडमिन';
+        badge.classList.add('admin');
+        sText.textContent = '⭐ समिति एडमिन';
+      } else {
+        badge.textContent = '🌐 सार्वजनिक दर्शक';
+        sText.textContent = '🌐 सार्वजनिक दर्शक';
+      }
+      authBtn.textContent = currentUser ? 'लॉगआउट' : 'लॉगिन';
+      document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', userRole === 'public'));
+      document.querySelectorAll('.super-only').forEach(el => el.classList.toggle('hidden', userRole !== 'master_admin'));
+    }
+
+    async function loadMemberships() {
+      const { data } = await sb.from('memberships').select('*').eq('org_id', ORG_ID);
+      memberships = data || [];
+      document.getElementById('admin-list-body').innerHTML = memberships.map(m => {
+        const isMaster = m.user_id === MASTER_SUPER_ADMIN_ID;
+        return `<tr>
+          <td><code>${m.user_id}</code></td>
+          <td><span class="pill ${isMaster ? 'pill-success' : 'pill-neutral'}">${isMaster ? 'Master Super Admin' : m.role}</span></td>
+          <td>${isMaster ? '<span class="text-muted">सुरक्षित</span>' : `<button class="btn btn-danger btn-sm" onclick="revokeAdminRole('${m.user_id}')">हटाएं</button>`}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    async function grantAdminRole() {
+      const uuid = document.getElementById('new-admin-uuid').value.trim();
+      if (!uuid) return;
+      await sb.from('memberships').upsert({ org_id: ORG_ID, user_id: uuid, role: 'admin' });
+      document.getElementById('new-admin-uuid').value = '';
+      showToast('नया एडमिन नियुक्त किया गया');
+      loadMemberships();
+    }
+
+    async function revokeAdminRole(uuid) {
+      if (uuid === MASTER_SUPER_ADMIN_ID) return;
+      await sb.from('memberships').delete().eq('org_id', ORG_ID).eq('user_id', uuid);
+      showToast('एडमिन अधिकार हटाया गया');
+      loadMemberships();
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.bnav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + tab)?.classList.add('active');
+      const btn = document.querySelector(`.nav-item[data-tab="${tab}"]`);
+      btn?.classList.add('active');
+      document.querySelector(`.bnav-btn[data-tab="${tab}"]`)?.classList.add('active');
+      document.getElementById('page-title').textContent = btn?.textContent.trim() || tab;
+      toggleSidebar(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.getElementById('nav-list').addEventListener('click', (e) => {
+      const btn = e.target.closest('.nav-item');
+      if (btn?.dataset.tab) switchTab(btn.dataset.tab);
+    });
+
+    function toggleSidebar(open) {
+      document.getElementById('sidebar').classList.toggle('open', open);
+      document.getElementById('backdrop').classList.toggle('show', open);
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+    function openPublicDonateModal() { document.getElementById('public-donate-modal').classList.add('show'); }
+    function openDonationModal() { document.getElementById('dn-date').value = todayISO(); document.getElementById('donation-modal').classList.add('show'); }
+    function openExpenseModal() { document.getElementById('ex-date').value = todayISO(); document.getElementById('expense-modal').classList.add('show'); }
+    function openWorkModal() { document.getElementById('wk-photo-file').value = ''; document.getElementById('work-modal').classList.add('show'); }
+    function openMemberModal() { document.getElementById('member-modal').classList.add('show'); }
+    function openMeetingModal() { document.getElementById('mt-date').value = todayISO(); document.getElementById('meeting-modal').classList.add('show'); }
+    function openNoticeModal() { document.getElementById('nt-date').value = todayISO(); document.getElementById('notice-modal').classList.add('show'); }
+
+    async function submitPublicDonation() {
+      const name = document.getElementById('pd-name').value.trim();
+      const amount = Number(document.getElementById('pd-amount').value);
+      if (!name || !amount) return showToast('कृपया नाम और राशि दर्ज करें');
+      const token = 'TOK-' + Math.random().toString(36).slice(2, 8).toUpperCase();
+      await sb.from('donation_submissions').insert({
+        org_id: ORG_ID, name, amount,
+        gender: document.getElementById('pd-gender').value,
+        phone: document.getElementById('pd-phone').value.trim(),
+        utr: document.getElementById('pd-utr').value.trim(),
+        note: document.getElementById('pd-note').value.trim(),
+        tracking_token: token, status: 'pending'
+      });
+      closeModal('public-donate-modal');
+      showToast(`धन्यवाद! आपका ट्रैकिंग टोकन: ${token}`);
+    }
+
+    function addDonation() {
+      const name = document.getElementById('dn-name').value.trim();
+      const amount = Number(document.getElementById('dn-amount').value);
+      if (!name || !amount) return;
+      appState.donations.unshift({
+        id: uid(), name, amount,
+        gender: document.getElementById('dn-gender').value,
+        date: document.getElementById('dn-date').value || todayISO(),
+        receipt: document.getElementById('dn-receipt').value.trim() || ('REC-' + (appState.donations.length + 1)),
+        method: document.getElementById('dn-method').value,
+        verified: document.getElementById('dn-verified').value === 'true'
+      });
+      closeModal('donation-modal');
+      saveCloudData();
+    }
+
+    function toggleVerifyDonation(id) {
+      const d = appState.donations.find(x => x.id === id);
+      if (d) { d.verified = !d.verified; saveCloudData(); }
+    }
+
+    function deleteItem(key, id) {
+      if (!confirm('क्या आप वाकई हटाना चाहते हैं?')) return;
+      appState[key] = appState[key].filter(x => x.id !== id);
+      saveCloudData();
+    }
+
+    function addExpense() {
+      const amount = Number(document.getElementById('ex-amount').value);
+      const description = document.getElementById('ex-desc').value.trim();
+      if (!amount || !description) return;
+      appState.expenses.unshift({
+        id: uid(),
+        date: document.getElementById('ex-date').value || todayISO(),
+        category: document.getElementById('ex-cat').value,
+        amount, description
+      });
+      closeModal('expense-modal');
+      saveCloudData();
+    }
+
+    function addWork() {
+      const title = document.getElementById('wk-title').value.trim();
+      if (!title) return;
+      const file = document.getElementById('wk-photo-file').files[0];
+      const pushWork = (photoData) => {
+        appState.works.push({
+          id: uid(), title,
+          status: document.getElementById('wk-status').value,
+          progress: Math.min(100, Math.max(0, Number(document.getElementById('wk-progress').value) || 0)),
+          photo: photoData || ''
+        });
+        closeModal('work-modal');
+        saveCloudData();
+      };
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (e) => pushWork(e.target.result);
+        reader.readAsDataURL(file);
+      } else {
+        pushWork('');
+      }
+    }
+
+    function addMember() {
+      const name = document.getElementById('mb-name').value.trim();
+      if (!name) return;
+      appState.members.push({
+        id: uid(), name,
+        role: document.getElementById('mb-role').value,
+        phone: document.getElementById('mb-phone').value.trim(),
+        public_contact: document.getElementById('mb-public').value === 'true'
+      });
+      closeModal('member-modal');
+      saveCloudData();
+    }
+
+    function addMeeting() {
+      const decisions = document.getElementById('mt-decisions').value.trim();
+      if (!decisions) return;
+      appState.meetings.unshift({
+        id: uid(),
+        date: document.getElementById('mt-date').value || todayISO(),
+        location: document.getElementById('mt-loc').value.trim() || 'बाघाकोल मंदिर परिसर',
+        nextDate: document.getElementById('mt-next').value || '-',
+        decisions
+      });
+      closeModal('meeting-modal');
+      saveCloudData();
+    }
+
+    function addNotice() {
+      const title = document.getElementById('nt-title').value.trim();
+      const content = document.getElementById('nt-content').value.trim();
+      if (!title || !content) return;
+      appState.notices.unshift({
+        id: uid(), title, content,
+        category: document.getElementById('nt-cat').value,
+        date: document.getElementById('nt-date').value || todayISO()
+      });
+      closeModal('notice-modal');
+      saveCloudData();
+    }
+
+    function saveSettings() {
+      appState.settings = {
+        name: document.getElementById('set-name').value.trim(),
+        location: document.getElementById('set-loc').value.trim(),
+        targetBudget: Number(document.getElementById('set-target').value) || 500000,
+        phone: document.getElementById('set-phone').value.trim(),
+        president: document.getElementById('set-president').value.trim(),
+        secretary: document.getElementById('set-secretary').value.trim(),
+        treasurer: document.getElementById('set-treasurer').value.trim(),
+        address: document.getElementById('set-address').value.trim()
+      };
+      saveCloudData();
+    }
+
+    function renderAll() {
+      const verified = appState.donations.filter(d => d.verified !== false);
+      const totalDon = verified.reduce((s, d) => s + Number(d.amount || 0), 0);
+      const totalExp = appState.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const balance = totalDon - totalExp;
+      const target = Number(appState.settings.targetBudget) || 500000;
+      const pct = Math.min(100, Math.round((totalDon / target) * 100));
+
+      document.getElementById('hero-org-name').textContent = `${appState.settings.name} - ${appState.settings.location}`;
+      document.getElementById('stat-donations').textContent = fmtINR(totalDon);
+      document.getElementById('stat-expenses').textContent = fmtINR(totalExp);
+      document.getElementById('stat-balance').textContent = fmtINR(balance);
+      document.getElementById('stat-donors').textContent = verified.length;
+      document.getElementById('goal-text').textContent = `${fmtINR(totalDon)} / ${fmtINR(target)} (${pct}%)`;
+      document.getElementById('goal-bar').style.width = pct + '%';
+
+      document.getElementById('recent-donations-body').innerHTML = verified.slice(0, 5).map(d =>
+        `<tr><td>${d.date || '-'}</td><td class="fw-bold">${getHonorific(d.gender)} ${d.name}</td><td style="color:var(--success);font-weight:700;">${fmtINR(d.amount)}</td></tr>`
+      ).join('') || '<tr><td colspan="3" class="text-muted">कोई डेटा नहीं</td></tr>';
+
+      document.getElementById('active-works-preview').innerHTML = appState.works.slice(0, 3).map(w => `
+        <div style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;font-size:13.5px;font-weight:700;">
+            <span>${w.title}</span><span>${w.progress}%</span>
+          </div>
+          <div class="progress-track" style="height:10px;"><div class="progress-fill" style="width:${w.progress}%"></div></div>
+        </div>
+      `).join('') || '<p class="text-muted">कोई निर्माण कार्य दर्ज नहीं है।</p>';
+
+      renderDonations();
+      renderExpenses();
+      renderWorks();
+      renderMembers();
+      renderMeetings();
+      renderNotices();
+      renderSettingsInputs();
+      renderCertificateSelector();
+    }
+
+    function renderDonations() {
+      const q = (document.getElementById('donation-search').value || '').toLowerCase();
+      const rows = appState.donations.filter(d =>
+        (d.name || '').toLowerCase().includes(q) || (d.receipt || '').toLowerCase().includes(q)
+      );
+      document.getElementById('donations-table-body').innerHTML = rows.map(d => `
+        <tr>
+          <td>${d.date || '-'}</td>
+          <td class="fw-bold">${getHonorific(d.gender)} ${d.name}</td>
+          <td style="color:var(--success);font-weight:700;">${fmtINR(d.amount)}</td>
+          <td><code>${d.receipt || '-'}</code></td>
+          <td>${d.method || 'UPI'}</td>
+          <td><span class="pill ${d.verified !== false ? 'pill-success' : 'pill-warning'}">${d.verified !== false ? 'सत्यापित' : 'लंबित'}</span></td>
+          <td class="admin-only ${userRole === 'public' ? 'hidden' : ''}">
+            <button class="btn btn-outline btn-sm" onclick="toggleVerifyDonation('${d.id}')">${d.verified !== false ? 'अप्रप्रकाशित' : 'सत्यापित करें'}</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteItem('donations','${d.id}')">हटाएं</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="7" class="text-muted">कोई दान रिकॉर्ड नहीं मिला।</td></tr>';
+    }
+
+    function renderExpenses() {
+      document.getElementById('expenses-table-body').innerHTML = appState.expenses.map(e => `
+        <tr>
+          <td>${e.date || '-'}</td>
+          <td><span class="pill pill-neutral">${e.category}</span></td>
+          <td>${e.description}</td>
+          <td style="color:var(--danger);font-weight:700;">${fmtINR(e.amount)}</td>
+          <td class="admin-only ${userRole === 'public' ? 'hidden' : ''}">
+            <button class="btn btn-danger btn-sm" onclick="deleteItem('expenses','${e.id}')">हटाएं</button>
+          </td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" class="text-muted">कोई खर्च रिकॉर्ड नहीं है।</td></tr>';
+    }
+
+    function renderWorks() {
+      document.getElementById('works-list').innerHTML = appState.works.map(w => `
+        <div class="card" style="margin-bottom:0;">
+          ${w.photo ? `<img src="${w.photo}" alt="${w.title}" class="work-photo" />` : ''}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+            <strong style="font-size:15px;">${w.title}</strong>
+            <span class="pill ${w.progress >= 100 ? 'pill-success' : 'pill-warning'}">${w.status}</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill" style="width:${w.progress}%"></div></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;">
+            <span class="fw-bold">${w.progress}% पूर्ण</span>
+            <button class="btn btn-danger btn-sm admin-only ${userRole === 'public' ? 'hidden' : ''}" onclick="deleteItem('works','${w.id}')">हटाएं</button>
+          </div>
+        </div>
+      `).join('') || '<p class="text-muted">अभी कोई निर्माण कार्य या फोटो नहीं जोड़ी गई है। एडमिन लॉगिन करके फोटो सहित जोड़ें।</p>';
+    }
+
+    function renderMembers() {
+      document.getElementById('members-list').innerHTML = appState.members.map(m => `
+        <div class="card" style="margin-bottom:0;text-align:center;">
+          <div style="font-size:32px;margin-bottom:6px;">🙏</div>
+          <div class="fw-bold" style="font-size:16px;">${m.name}</div>
+          <div style="margin:6px 0;"><span class="pill pill-warning">${m.role}</span></div>
+          ${(m.public_contact && m.phone) ? `<div style="font-size:13px;color:var(--primary);font-weight:700;">📞 ${m.phone}</div>` : '<div class="text-muted" style="font-size:12px;">संपर्क निजी</div>'}
+          <button class="btn btn-danger btn-sm admin-only ${userRole === 'public' ? 'hidden' : ''}" style="margin-top:10px;" onclick="deleteItem('members','${m.id}')">हटाएं</button>
+        </div>
+      `).join('') || '<p class="text-muted">कोई सदस्य सूचीबद्ध नहीं है।</p>';
+    }
+
+    function renderMeetings() {
+      document.getElementById('meetings-list').innerHTML = appState.meetings.map(mt => `
+        <div class="card" style="margin-bottom:12px;">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <strong>📅 ${mt.date} • 📍 ${mt.location}</strong>
+            <span class="pill pill-neutral">अगली बैठक: ${mt.nextDate}</span>
+          </div>
+          <p style="font-size:14px;">${mt.decisions}</p>
+          <button class="btn btn-danger btn-sm admin-only ${userRole === 'public' ? 'hidden' : ''}" style="margin-top:10px;" onclick="deleteItem('meetings','${mt.id}')">हटाएं</button>
+        </div>
+      `).join('') || '<p class="text-muted">कोई बैठक रिकॉर्ड नहीं है।</p>';
+    }
+
+    function renderNotices() {
+      document.getElementById('notices-list').innerHTML = appState.notices.map(nt => `
+        <div class="card" style="margin-bottom:0;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+            <span class="pill pill-warning">${nt.category}</span>
+            <span class="text-muted" style="font-size:12px;">${nt.date}</span>
+          </div>
+          <h4 style="margin-bottom:6px;">${nt.title}</h4>
+          <p style="font-size:13.5px;color:var(--muted);">${nt.content}</p>
+          <button class="btn btn-danger btn-sm admin-only ${userRole === 'public' ? 'hidden' : ''}" style="margin-top:10px;" onclick="deleteItem('notices','${nt.id}')">हटाएं</button>
+        </div>
+      `).join('') || '<p class="text-muted">कोई सूचना उपलब्ध नहीं है।</p>';
+    }
+
+    function renderSettingsInputs() {
+      const s = appState.settings;
+      document.getElementById('set-name').value = s.name || '';
+      document.getElementById('set-loc').value = s.location || '';
+      document.getElementById('set-target').value = s.targetBudget || 500000;
+      document.getElementById('set-phone').value = s.phone || '';
+      document.getElementById('set-president').value = s.president || '';
+      document.getElementById('set-secretary').value = s.secretary || '';
+      document.getElementById('set-treasurer').value = s.treasurer || '';
+      document.getElementById('set-address').value = s.address || '';
+    }
+
+    function renderCertificateSelector() {
+      const verified = appState.donations.filter(d => d.verified !== false);
+      const sel = document.getElementById('cert-donor-select');
+      sel.innerHTML = verified.map(d => `<option value="${d.id}">${d.name} (${fmtINR(d.amount)})</option>`).join('');
+      onCertDonorChange();
+    }
+
+    function onCertDonorChange() {
+      const id = document.getElementById('cert-donor-select').value;
+      const d = appState.donations.find(x => x.id === id);
+      if (d) {
+        document.getElementById('cert-honorific-select').value = getHonorific(d.gender);
+      }
+      renderCertificate();
+    }
+
+    function renderCertificate() {
+      const id = document.getElementById('cert-donor-select').value;
+      const d = appState.donations.find(x => x.id === id);
+      const honorific = document.getElementById('cert-honorific-select').value || 'श्री';
+      const s = appState.settings;
+      document.getElementById('cert-org-name').textContent = s.name || 'देवी मंदिर निर्माण समिति';
+      document.getElementById('cert-org-loc').textContent = 'स्थान: ' + (s.location || 'बाघाकोल (बेला बिगहा)');
+      document.getElementById('cert-sig-president').textContent = (s.president || 'अध्यक्ष') + ' (अध्यक्ष)';
+      document.getElementById('cert-sig-secretary').textContent = (s.secretary || 'सचिव') + ' (सचिव)';
+      document.getElementById('cert-sig-treasurer').textContent = (s.treasurer || 'कोषाध्यक्ष') + ' (कोषाध्यक्ष)';
+      if (!d) return;
+      document.getElementById('cert-donor-full').textContent = `${honorific} ${d.name}`;
+      document.getElementById('cert-amount').textContent = fmtINR(d.amount);
+      document.getElementById('cert-amount-words').textContent = numToHindiWords(d.amount);
+      document.getElementById('cert-receipt').textContent = d.receipt || '-';
+      document.getElementById('cert-date').textContent = d.date || '-';
+    }
+
+    async function downloadCertificatePNG() {
+      const area = document.getElementById('certificate-print-area');
+      const canvas = await html2canvas(area, { scale: 2, useCORS: true });
+      const link = document.createElement('a');
+      link.download = `Certificate_${document.getElementById('cert-donor-full').textContent.replace(/\s+/g,'_')}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+
+    function shareCertificateWhatsApp() {
+      const fullName = document.getElementById('cert-donor-full').textContent;
+      const amt = document.getElementById('cert-amount').textContent;
+      const msg = `🙏 *${appState.settings.name} - ${appState.settings.location}* 🙏\n\n॥ ॐ श्री सरस्वती नमः ॥\nआदरणीय *${fullName}* जी,\nमंदिर निर्माण कार्य हेतु आपके *${amt}* के पावन दान के लिए समिति आपका हृदय से आभार व्यक्त करती है।`;
+      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function appendChat(role, text) {
+      const box = document.getElementById('ai-chat-box');
+      const el = document.createElement('div');
+      el.className = `chat-msg ${role}`;
+      el.textContent = text;
+      box.appendChild(el);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function generateAIHealthReport() {
+      const totalDon = appState.donations.filter(d => d.verified !== false).reduce((s, d) => s + Number(d.amount || 0), 0);
+      const totalExp = appState.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const bal = totalDon - totalExp;
+      const target = appState.settings.targetBudget || 500000;
+      const pct = Math.round((totalDon / target) * 100);
+      const report = `📊 *AI वित्तीय स्वास्थ्य रिपोर्ट (बाघाकोल)*\n\n• कुल सत्यापित चंदा: ${fmtINR(totalDon)} (${pct}% लक्ष्य पूर्ण)\n• कुल खर्च: ${fmtINR(totalExp)}\n• वर्तमान उपलब्ध शेष: ${fmtINR(bal)}\n• सक्रिय निर्माण कार्य: ${appState.works.length}\n\nसुझाव: शेष लक्ष्य ${fmtINR(Math.max(0, target - totalDon))} की पूर्ति के लिए आगामी बैठक में दानदाताओं को डिजिटल आभार पत्र WhatsApp पर भेजें।`;
+      appendChat('ai', report);
+    }
+
+    async function sendAIChat() {
+      const inp = document.getElementById('ai-prompt');
+      const prompt = inp.value.trim();
+      if (!prompt) return;
+      inp.value = '';
+      appendChat('user', prompt);
+      try {
+        const { data, error } = await sb.functions.invoke('mandir-ai', {
+          body: { prompt, context: sanitizeForPublic(appState) }
+        });
+        if (!error && data?.reply) { appendChat('ai', data.reply); return; }
+      } catch (_) {}
+      generateAIHealthReport();
+    }
+
+    function exportCSV(type) {
+      let csv = '\ufeff';
+      if (type === 'donations') {
+        csv += 'तारीख,संबोधन,नाम,राशि,रसीद संख्या,माध्यम,सत्यापित\n';
+        appState.donations.forEach(d => {
+          csv += `"${d.date || ''}","${getHonorific(d.gender)}","${d.name || ''}",${d.amount || 0},"${d.receipt || ''}","${d.method || ''}","${d.verified !== false ? 'हाँ' : 'नहीं'}"\n`;
+        });
+      } else {
+        csv += 'तारीख,श्रेणी,विवरण,राशि\n';
+        appState.expenses.forEach(e => {
+          csv += `"${e.date || ''}","${e.category || ''}","${(e.description || '').replace(/"/g, '""')}",${e.amount || 0}\n`;
+        });
+      }
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `samiti_baghakol_${type}_${todayISO()}.csv`;
+      a.click();
+    }
+
+    function exportJSONBackup() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `samiti_baghakol_backup_${todayISO()}.json`;
+      a.click();
+    }
+
+    function importJSONBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          appState = mergeDbStates(parsed, appState);
+          saveCloudData();
+        } catch { showToast('अमान्य JSON फ़ाइल'); }
+      };
+      reader.readAsText(file);
+    }
+
+    (async function init() {
+      const { data: { session } } = await sb.auth.getSession();
+      currentUser = session?.user || null;
+      await resolveUserRole();
+      await loadCloudData();
+      initRealtime();
+    })();
+  </script>
+</body>
+</html>
