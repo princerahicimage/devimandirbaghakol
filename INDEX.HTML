@@ -400,7 +400,7 @@
     }
 
     /* ==============================================================
-       ROYAL HERITAGE A4 CERTIFICATE (EXACTLY MATCHING YOUR THEME)
+       ROYAL HERITAGE A4 CERTIFICATE
        ============================================================== */
     .cert-stage {
       overflow-x: auto;
@@ -1179,12 +1179,12 @@
     async function loadCloudData() {
       try {
         const [{ data: pubRow }, privRes] = await Promise.all([
-          sb.from('public_state').select('state').eq('org_id', ORG_ID).maybeSingle(),
+          sb.from('public_state').select('data').eq('org_id', ORG_ID).maybeSingle(),
           userRole !== 'public'
-            ? sb.from('app_state').select('state').eq('org_id', ORG_ID).maybeSingle()
+            ? sb.from('app_state').select('data').eq('org_id', ORG_ID).maybeSingle()
             : Promise.resolve({ data: null })
         ]);
-        appState = mergeDbStates(privRes?.data?.state, pubRow?.state);
+        appState = mergeDbStates(privRes?.data?.data, pubRow?.data);
         renderAll();
       } catch (err) {
         console.error('Sync error:', err);
@@ -1204,8 +1204,8 @@
         showToast('✅ डेटा क्लाउड पर सुरक्षित हो गया!');
       } catch {
         await Promise.all([
-          sb.from('app_state').upsert({ org_id: ORG_ID, state: appState, updated_at: new Date().toISOString() }),
-          sb.from('public_state').upsert({ org_id: ORG_ID, state: publicPayload, updated_at: new Date().toISOString() })
+          sb.from('app_state').upsert({ org_id: ORG_ID, data: appState, updated_at: new Date().toISOString() }),
+          sb.from('public_state').upsert({ org_id: ORG_ID, data: publicPayload, updated_at: new Date().toISOString() })
         ]);
         showToast('✅ डेटा सिंक हो गया!');
       }
