@@ -2,7 +2,10 @@
 <html lang="hi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1f1a14" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>सरस्वती पूजा समिति - बाघाकोल (बेला बिगहा) | आधिकारिक पोर्टल</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -35,8 +38,10 @@
       --warning-bg: #fdf5e4;
       --radius: 14px;
       --shadow: 0 6px 24px rgba(31, 26, 20, 0.06);
-      --header-h: 64px;
+      --header-h: 60px;
+      --bottom-nav-h: 68px;
       --sidebar-w: 272px;
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -46,11 +51,13 @@
       background: var(--bg);
       color: var(--text);
       min-height: 100vh;
+      min-height: 100dvh;
       overflow-x: hidden;
       line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .app-shell { display: flex; min-height: 100vh; }
+    .app-shell { display: flex; min-height: 100vh; min-height: 100dvh; width: 100%; }
 
     /* Sidebar Drawer */
     .sidebar {
@@ -59,16 +66,18 @@
       color: #f3ede2;
       position: fixed;
       inset: 0 auto 0 0;
-      z-index: 100;
+      z-index: 120;
       display: flex;
       flex-direction: column;
       overflow-y: auto;
+      overscroll-behavior: contain;
       transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
       border-right: 1px solid rgba(212, 155, 40, 0.22);
+      padding-bottom: var(--safe-bottom);
     }
 
     .sidebar-brand {
-      padding: 20px 18px;
+      padding: 18px 16px;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -76,8 +85,8 @@
     }
 
     .brand-logo {
-      width: 50px;
-      height: 50px;
+      width: 48px;
+      height: 48px;
       border-radius: 50%;
       object-fit: cover;
       border: 2px solid var(--gold);
@@ -93,7 +102,7 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      min-height: 48px;
+      min-height: 46px;
       padding: 10px 14px;
       border-radius: 10px;
       color: #d8d0c4;
@@ -105,7 +114,7 @@
       font-weight: 600;
       font-family: inherit;
       cursor: pointer;
-      transition: all 0.18s ease;
+      transition: background 0.18s ease, color 0.18s ease;
     }
     .nav-item:hover { background: var(--sidebar-hover); color: #fff; }
     .nav-item.active {
@@ -128,18 +137,19 @@
       position: fixed;
       inset: 0;
       background: rgba(18, 14, 10, 0.55);
-      z-index: 90;
+      z-index: 110;
       backdrop-filter: blur(2px);
     }
     .backdrop.show { display: block; }
 
-    /* Main Content */
+    /* Main Wrapper */
     .main-wrap {
       flex: 1;
       margin-left: var(--sidebar-w);
       display: flex;
       flex-direction: column;
       min-width: 0;
+      width: calc(100% - var(--sidebar-w));
     }
 
     /* Sticky Glass Header */
@@ -147,33 +157,41 @@
       position: sticky;
       top: 0;
       z-index: 80;
-      height: var(--header-h);
-      background: rgba(248, 245, 238, 0.84);
+      min-height: var(--header-h);
+      background: rgba(248, 245, 238, 0.88);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 20px;
-      gap: 12px;
+      padding: 8px clamp(12px, 2.5vw, 24px);
+      gap: 10px;
     }
 
-    .header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .header-left { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
     .menu-btn {
       display: none;
-      min-width: 44px;
-      min-height: 44px;
+      min-width: 42px;
+      min-height: 42px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--surface);
       font-size: 20px;
       cursor: pointer;
       color: var(--text);
+      flex-shrink: 0;
     }
 
-    .page-title { font-size: 18px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .header-right { display: flex; align-items: center; gap: 10px; }
+    .page-title {
+      font-size: clamp(15px, 2.2vw, 19px);
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .header-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
 
     .sync-pill {
       display: inline-flex;
@@ -186,42 +204,53 @@
       font-size: 11px;
       font-weight: 700;
       border: 1px solid rgba(27, 110, 65, 0.2);
+      white-space: nowrap;
     }
     .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); animation: pulse 2s infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 
     .role-badge {
-      padding: 6px 12px;
+      padding: 5px 10px;
       border-radius: 999px;
-      font-size: 12px;
+      font-size: 11.5px;
       font-weight: 700;
       background: var(--gold-light);
       color: #6b4b08;
       border: 1px solid rgba(212, 155, 40, 0.45);
       white-space: nowrap;
+      max-width: 180px;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .role-badge.super { background: linear-gradient(135deg, #2d2013, #4a3319); color: var(--gold-light); border-color: var(--gold); }
     .role-badge.admin { background: var(--primary-soft); color: var(--primary-dark); border-color: rgba(184, 92, 22, 0.35); }
 
-    .content { padding: 22px; max-width: 1320px; width: 100%; margin: 0 auto; }
+    .content {
+      padding: clamp(12px, 2.5vw, 24px);
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+    }
 
     /* Buttons */
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 6px;
       min-height: 44px;
       padding: 0 16px;
       border-radius: 10px;
-      font-size: 14px;
+      font-size: clamp(13px, 1.5vw, 14px);
       font-weight: 700;
       font-family: inherit;
       border: 1px solid transparent;
       cursor: pointer;
-      transition: all 0.16s ease;
+      transition: transform 0.12s ease, background 0.16s ease;
       text-decoration: none;
+      white-space: nowrap;
     }
+    .btn:active { transform: scale(0.97); }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-dark); }
     .btn-gold { background: var(--gold); color: #1f1a14; }
@@ -237,17 +266,17 @@
       background: linear-gradient(135deg, #2a1d12 0%, #5e2c0c 52%, #b85c16 100%);
       color: #fff;
       border-radius: 18px;
-      padding: 26px;
+      padding: clamp(18px, 3vw, 28px);
       display: flex;
       align-items: center;
-      gap: 22px;
+      gap: clamp(14px, 2.5vw, 24px);
       box-shadow: 0 12px 30px rgba(94, 44, 12, 0.22);
       border: 1px solid rgba(212, 155, 40, 0.35);
-      margin-bottom: 22px;
+      margin-bottom: clamp(14px, 2.2vw, 22px);
     }
     .hero-logo {
-      width: 96px;
-      height: 96px;
+      width: clamp(72px, 10vw, 100px);
+      height: clamp(72px, 10vw, 100px);
       border-radius: 50%;
       border: 3px solid var(--gold);
       background: #fff;
@@ -255,54 +284,58 @@
       flex-shrink: 0;
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
     }
-    .hero-title { font-size: 24px; font-weight: 800; letter-spacing: 0.2px; }
-    .hero-sub { font-size: 14px; color: #f7e6c4; margin-top: 4px; }
+    .hero-title { font-size: clamp(18px, 2.8vw, 26px); font-weight: 800; line-height: 1.25; }
+    .hero-sub { font-size: clamp(12.5px, 1.6vw, 14.5px); color: #f7e6c4; margin-top: 4px; }
     .hero-actions { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 10px; }
 
-    /* Cards & Grids */
+    /* Fluid Grids */
     .stats-grid {
       display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 16px;
-      margin-bottom: 22px;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: clamp(10px, 1.8vw, 16px);
+      margin-bottom: clamp(14px, 2.2vw, 22px);
     }
     .stat-card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 18px;
+      padding: clamp(14px, 2vw, 18px);
       box-shadow: var(--shadow);
       border-top: 4px solid var(--primary);
+      min-width: 0;
     }
     .stat-card.gold { border-top-color: var(--gold); }
     .stat-card.green { border-top-color: var(--success); }
     .stat-card.red { border-top-color: var(--danger); }
-    .stat-label { font-size: 13px; color: var(--muted); font-weight: 600; }
-    .stat-value { font-size: 26px; font-weight: 800; margin-top: 6px; color: var(--text); }
+    .stat-label { font-size: clamp(12px, 1.4vw, 13px); color: var(--muted); font-weight: 600; }
+    .stat-value { font-size: clamp(20px, 2.6vw, 28px); font-weight: 800; margin-top: 6px; color: var(--text); word-break: break-word; }
     .stat-hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
 
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 20px;
+      padding: clamp(14px, 2.2vw, 22px);
       box-shadow: var(--shadow);
-      margin-bottom: 20px;
+      margin-bottom: clamp(14px, 2vw, 20px);
+      min-width: 0;
     }
     .card-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
-      margin-bottom: 16px;
-      padding-bottom: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
       border-bottom: 1px solid var(--border);
     }
-    .card-title { font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .card-title { font-size: clamp(15px, 2vw, 17.5px); font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .header-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; width: 100%; justify-content: flex-end; }
+    @media (min-width: 640px) { .header-controls { width: auto; } }
 
-    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: clamp(12px, 2vw, 16px); }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: clamp(12px, 2vw, 16px); }
 
     /* Progress Bar */
     .progress-track {
@@ -323,7 +356,7 @@
     /* Mandir Building Gallery Card */
     .work-photo {
       width: 100%;
-      height: 190px;
+      aspect-ratio: 16 / 10;
       object-fit: cover;
       border-radius: 10px;
       margin-bottom: 12px;
@@ -332,21 +365,28 @@
     }
 
     /* Tables */
-    .table-wrap { width: 100%; overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; min-width: 640px; }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    table { width: 100%; border-collapse: collapse; min-width: 560px; }
     th, td {
-      padding: 12px 14px;
+      padding: 11px 12px;
       text-align: left;
       border-bottom: 1px solid var(--border);
       font-size: 13.5px;
       vertical-align: middle;
     }
+    tr:last-child td { border-bottom: none; }
     th {
       background: #f5efe4;
       color: #4f4539;
       font-weight: 700;
-      font-size: 12.5px;
-      text-transform: uppercase;
+      font-size: 12px;
+      white-space: nowrap;
     }
     tr:hover td { background: #fcfaf5; }
 
@@ -358,6 +398,7 @@
       border-radius: 999px;
       font-size: 11.5px;
       font-weight: 700;
+      white-space: nowrap;
     }
     .pill-success { background: var(--success-bg); color: var(--success); }
     .pill-warning { background: var(--warning-bg); color: var(--warning); }
@@ -365,14 +406,14 @@
     .pill-neutral { background: #efe9de; color: #544a3d; }
 
     /* Forms */
-    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; min-width: 0; }
     .form-group.full { grid-column: 1 / -1; }
     label { font-size: 13px; font-weight: 700; color: #473e33; }
     input, select, textarea {
       width: 100%;
-      min-height: 46px;
-      padding: 10px 14px;
+      min-height: 44px;
+      padding: 9px 12px;
       border: 1px solid var(--border);
       border-radius: 10px;
       font-family: inherit;
@@ -381,14 +422,14 @@
       color: var(--text);
       outline: none;
     }
-    textarea { min-height: 90px; resize: vertical; }
+    textarea { min-height: 88px; resize: vertical; }
     input:focus, select:focus, textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(184, 92, 22, 0.12); }
 
     .password-wrap { position: relative; }
-    .password-wrap input { padding-right: 48px; }
+    .password-wrap input { padding-right: 46px; }
     .pw-toggle {
       position: absolute;
-      right: 6px;
+      right: 4px;
       top: 50%;
       transform: translateY(-50%);
       width: 38px;
@@ -399,108 +440,149 @@
       font-size: 18px;
     }
 
-    /* ==============================================================
-       ROYAL HERITAGE A4 CERTIFICATE
-       ============================================================== */
+    /* Responsive Royal Heritage A4 Certificate */
     .cert-stage {
-      overflow-x: auto;
-      padding: 18px;
+      width: 100%;
+      padding: clamp(10px, 2vw, 18px);
       background: #ebe3d3;
       border-radius: 14px;
       display: flex;
       justify-content: center;
+      overflow: hidden;
     }
     .certificate-a4 {
-      width: 794px;
-      min-width: 794px;
+      width: 100%;
+      max-width: 794px;
       background: radial-gradient(circle at top center, #fffef9 0%, #fbf4e1 65%, #f5e9cb 100%);
       border: 4px solid #c99728;
       outline: 2px solid #b8841d;
-      outline-offset: -14px;
-      padding: 46px 56px 42px;
+      outline-offset: clamp(-14px, -1.8vw, -8px);
+      padding: clamp(24px, 5vw, 48px) clamp(18px, 6vw, 56px);
       text-align: center;
       color: #2b1d0f;
       position: relative;
       box-shadow: 0 18px 46px rgba(45, 30, 12, 0.18);
     }
     .cert-logo {
-      width: 96px;
-      height: 96px;
+      width: clamp(64px, 11vw, 96px);
+      height: clamp(64px, 11vw, 96px);
       border-radius: 50%;
       border: 3px solid #d49b28;
       object-fit: cover;
       background: #fff;
-      margin: 0 auto 12px;
+      margin: 0 auto 10px;
       display: block;
       box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
     }
-    .cert-org { font-size: 30px; font-weight: 800; color: #9c610d; letter-spacing: 0.4px; }
-    .cert-loc { font-size: 15px; font-weight: 600; color: #5c4b36; margin-top: 4px; }
+    .cert-org { font-size: clamp(20px, 3.6vw, 30px); font-weight: 800; color: #9c610d; line-height: 1.25; }
+    .cert-loc { font-size: clamp(12.5px, 1.8vw, 15px); font-weight: 600; color: #5c4b36; margin-top: 4px; }
     .cert-divider {
       height: 1.5px;
       background: linear-gradient(90deg, transparent, #d49b28, transparent);
-      margin: 16px auto 18px;
+      margin: 14px auto;
       width: 82%;
     }
-    .cert-subhead { font-size: 13.5px; font-weight: 700; color: #6e5a42; letter-spacing: 0.5px; }
-    .cert-heading {
-      font-size: 28px;
-      font-weight: 800;
-      color: #6b3b09;
-      margin: 6px 0 10px;
-    }
-    .cert-mantra { font-size: 15px; font-weight: 700; color: #8c5a14; margin-bottom: 6px; }
-    .cert-bless { font-size: 14px; color: #4f4030; margin-bottom: 22px; }
+    .cert-subhead { font-size: clamp(11.5px, 1.6vw, 13.5px); font-weight: 700; color: #6e5a42; }
+    .cert-heading { font-size: clamp(20px, 3.5vw, 28px); font-weight: 800; color: #6b3b09; margin: 4px 0 8px; }
+    .cert-mantra { font-size: clamp(13px, 1.8vw, 15px); font-weight: 700; color: #8c5a14; margin-bottom: 4px; }
+    .cert-bless { font-size: clamp(12px, 1.6vw, 14px); color: #4f4030; margin-bottom: 18px; }
 
     .cert-quote-box {
       border: 1.8px dashed #c89835;
       background: rgba(255, 253, 245, 0.85);
       border-radius: 12px;
-      padding: 22px 28px;
+      padding: clamp(14px, 2.8vw, 22px) clamp(14px, 3.2vw, 28px);
       text-align: left;
-      font-size: 16.5px;
-      line-height: 2;
+      font-size: clamp(13.5px, 2vw, 16.5px);
+      line-height: 1.9;
       color: #2b1d0f;
-      margin-bottom: 24px;
+      margin-bottom: 18px;
     }
     .cert-donor-inline { font-weight: 800; color: #6e3508; }
     .cert-amt-inline { font-weight: 800; color: #1b6e41; }
 
     .cert-meta {
       display: flex;
+      flex-wrap: wrap;
       justify-content: flex-start;
-      gap: 18px;
-      font-size: 14px;
+      gap: 10px 18px;
+      font-size: clamp(12px, 1.6vw, 14px);
       color: #4d3d2c;
-      margin-bottom: 30px;
-      padding-left: 4px;
+      margin-bottom: 24px;
     }
     .cert-sigs {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: flex-end;
-      gap: 20px;
-      margin-top: 24px;
+      gap: 14px;
+      margin-top: 20px;
     }
-    .sig-box { flex: 1; text-align: center; }
-    .sig-line { border-top: 1.5px solid #594328; padding-top: 6px; font-size: 13px; font-weight: 700; color: #422c17; }
+    .sig-box { flex: 1; min-width: 90px; text-align: center; }
+    .sig-line { border-top: 1.5px solid #594328; padding-top: 6px; font-size: clamp(10.5px, 1.4vw, 13px); font-weight: 700; color: #422c17; }
     .cert-seal {
-      width: 92px; height: 92px; border-radius: 50%; border: 3px double #b85c16;
-      display: flex; align-items: center; justify-content: center; font-size: 11px;
-      font-weight: 800; color: #b85c16; transform: rotate(-10deg); text-align: center; padding: 6px;
+      width: clamp(68px, 10vw, 92px);
+      height: clamp(68px, 10vw, 92px);
+      border-radius: 50%;
+      border: 3px double #b85c16;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(9px, 1.2vw, 11px);
+      font-weight: 800;
+      color: #b85c16;
+      transform: rotate(-10deg);
+      text-align: center;
+      padding: 4px;
       background: rgba(255, 250, 236, 0.7);
+      flex-shrink: 0;
     }
+
+    /* Mobile App-Like Bottom Navigation */
+    .bottom-nav {
+      display: none;
+      position: fixed;
+      inset: auto 0 0 0;
+      height: calc(var(--bottom-nav-h) + var(--safe-bottom));
+      padding-bottom: var(--safe-bottom);
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      z-index: 95;
+      justify-content: space-around;
+      align-items: center;
+      box-shadow: 0 -4px 18px rgba(31, 26, 20, 0.08);
+    }
+    .bnav-btn {
+      flex: 1;
+      height: 100%;
+      border: none;
+      background: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .bnav-btn .bnav-icon { font-size: 20px; line-height: 1.1; }
+    .bnav-btn.active { color: var(--primary); }
 
     /* Modals */
     .modal-overlay {
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(20, 15, 10, 0.6);
+      background: rgba(20, 15, 10, 0.62);
       z-index: 200;
       align-items: center;
       justify-content: center;
-      padding: 16px;
+      padding: 14px;
       backdrop-filter: blur(4px);
     }
     .modal-overlay.show { display: flex; }
@@ -509,13 +591,13 @@
       border-radius: 16px;
       width: 100%;
       max-width: 560px;
-      max-height: 92vh;
+      max-height: 90dvh;
       overflow-y: auto;
-      padding: 24px;
+      padding: clamp(16px, 3vw, 24px);
       box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
       border: 1px solid var(--border);
     }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
     .modal-close { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg); cursor: pointer; font-size: 18px; }
 
     /* AI Chat */
@@ -523,29 +605,34 @@
       background: #fcfaf5;
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 14px;
-      max-height: 360px;
+      padding: 12px;
+      max-height: 50dvh;
+      min-height: 220px;
       overflow-y: auto;
       display: flex;
       flex-direction: column;
       gap: 10px;
       margin-bottom: 12px;
     }
-    .chat-msg { padding: 10px 14px; border-radius: 12px; font-size: 14px; max-width: 88%; white-space: pre-wrap; }
+    .chat-msg { padding: 10px 14px; border-radius: 12px; font-size: 14px; max-width: 88%; white-space: pre-wrap; word-break: break-word; }
     .chat-msg.user { background: var(--primary); color: #fff; align-self: flex-end; border-bottom-right-radius: 2px; }
     .chat-msg.ai { background: #fff; border: 1px solid var(--border); color: var(--text); align-self: flex-start; border-bottom-left-radius: 2px; }
 
     /* Toast */
-    .toast-wrap { position: fixed; bottom: 20px; right: 20px; z-index: 300; display: flex; flex-direction: column; gap: 8px; }
+    .toast-wrap { position: fixed; bottom: calc(var(--bottom-nav-h) + 16px + var(--safe-bottom)); right: 16px; left: 16px; z-index: 300; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
     .toast {
       background: var(--sidebar);
       color: #fff;
-      padding: 12px 18px;
+      padding: 11px 16px;
       border-radius: 10px;
-      font-size: 13.5px;
+      font-size: 13px;
       font-weight: 600;
       box-shadow: 0 8px 24px rgba(0,0,0,0.22);
       border-left: 4px solid var(--gold);
+      max-width: 100%;
+    }
+    @media (min-width: 821px) {
+      .toast-wrap { bottom: 20px; left: auto; }
     }
 
     .section { display: none; animation: fadeIn 0.2s ease; }
@@ -556,24 +643,31 @@
     .text-muted { color: var(--muted); }
     .fw-bold { font-weight: 700; }
 
-    @media (max-width: 1024px) {
-      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    }
+    /* Tablet & Mobile Breakpoints */
     @media (max-width: 820px) {
       .sidebar { transform: translateX(-100%); }
       .sidebar.open { transform: translateX(0); }
-      .main-wrap { margin-left: 0; }
+      .main-wrap { margin-left: 0; width: 100%; padding-bottom: calc(var(--bottom-nav-h) + var(--safe-bottom) + 10px); }
       .menu-btn { display: inline-flex; align-items: center; justify-content: center; }
-      .hero-card { flex-direction: column; text-align: center; padding: 20px; }
-      .hero-actions { justify-content: center; }
-      .grid-2, .grid-3, .form-grid { grid-template-columns: 1fr; }
+      .bottom-nav { display: flex; }
       .sync-pill { display: none; }
+      .role-badge { display: none; }
+      .hero-card { flex-direction: column; text-align: center; }
+      .hero-actions { justify-content: center; }
+      .form-grid { grid-template-columns: 1fr; }
     }
+
+    @media (max-width: 480px) {
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hero-actions .btn { width: 100%; }
+      .header-controls > * { flex: 1 1 auto; }
+      .cert-sigs { justify-content: center; }
+    }
+
     @media print {
       body * { visibility: hidden; }
       #certificate-print-area, #certificate-print-area * { visibility: visible; }
-      #certificate-print-area { position: fixed; inset: 0; margin: auto; box-shadow: none; }
+      #certificate-print-area { position: fixed; inset: 0; margin: auto; box-shadow: none; max-width: 100%; }
     }
   </style>
 </head>
@@ -629,36 +723,36 @@
         <section class="section active" id="tab-dashboard">
           <div class="hero-card">
             <img src="image_b20cf4.jpeg" alt="Saraswati Mata" class="hero-logo" onerror="this.src='samiti_logo.png'" />
-            <div>
+            <div style="min-width:0;flex:1;">
               <div class="hero-title" id="hero-org-name">देवी मंदिर निर्माण समिति - बाघाकोल (बेला बिगहा)</div>
               <div class="hero-sub" id="hero-org-loc">सरस्वती पूजा समिति • भव्य मंदिर निर्माण एवं दान कोष पारदर्शिता पोर्टल</div>
               <div class="hero-actions">
                 <button class="btn btn-gold" onclick="openPublicDonateModal()">🙏 ऑनलाइन दान जमा करें</button>
-                <button class="btn btn-outline" style="background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="switchTab('works')">📸 मंदिर निर्माण फोटो देखें</button>
+                <button class="btn btn-outline" style="background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.35);" onclick="switchTab('works')">📸 निर्माण फोटो देखें</button>
               </div>
             </div>
           </div>
 
           <div class="stats-grid">
             <div class="stat-card green">
-              <div class="stat-label">कुल सत्यापित चंदा (Income)</div>
+              <div class="stat-label">कुल सत्यापित चंदा</div>
               <div class="stat-value" id="stat-donations">₹0</div>
-              <div class="stat-hint">सत्यापित रसीदों के आधार पर</div>
+              <div class="stat-hint">सत्यापित रसीदें</div>
             </div>
             <div class="stat-card red">
-              <div class="stat-label">कुल निर्माण खर्च (Expense)</div>
+              <div class="stat-label">कुल निर्माण खर्च</div>
               <div class="stat-value" id="stat-expenses">₹0</div>
-              <div class="stat-hint">सभी श्रेणियों का कुल व्यय</div>
+              <div class="stat-hint">सभी श्रेणियां</div>
             </div>
             <div class="stat-card gold">
-              <div class="stat-label">उपलब्ध शेष (Balance)</div>
+              <div class="stat-label">उपलब्ध शेष</div>
               <div class="stat-value" id="stat-balance">₹0</div>
               <div class="stat-hint">आय − व्यय</div>
             </div>
             <div class="stat-card">
-              <div class="stat-label">कुल सत्यापित दानदाता</div>
+              <div class="stat-label">कुल दानदाता</div>
               <div class="stat-value" id="stat-donors">0</div>
-              <div class="stat-hint">पंजीकृत सहयोगी</div>
+              <div class="stat-hint">सत्यापित सहयोगी</div>
             </div>
           </div>
 
@@ -701,9 +795,9 @@
           <div class="card">
             <div class="card-header">
               <div class="card-title">🙏 चंदा / दान रजिस्टर</div>
-              <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                <input type="text" id="donation-search" placeholder="दानदाता या रसीद संख्या खोजें..." oninput="renderDonations()" style="width:240px;min-height:40px;" />
-                <button class="btn btn-primary btn-sm admin-only hidden" onclick="openDonationModal()">+ नया दान जोड़ें</button>
+              <div class="header-controls">
+                <input type="text" id="donation-search" placeholder="दानदाता या रसीद खोजें..." oninput="renderDonations()" style="min-width:180px;flex:1;min-height:40px;" />
+                <button class="btn btn-primary btn-sm admin-only hidden" onclick="openDonationModal()">+ नया दान</button>
               </div>
             </div>
             <div class="table-wrap">
@@ -730,16 +824,16 @@
           <div class="card">
             <div class="card-header">
               <div class="card-title">📜 आभार एवं अभिनंदन पत्र</div>
-              <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-                <select id="cert-donor-select" onchange="onCertDonorChange()" style="width:220px;min-height:40px;"></select>
-                <select id="cert-honorific-select" onchange="renderCertificate()" style="width:160px;min-height:40px;" title="संबोधन चुनें">
+              <div class="header-controls">
+                <select id="cert-donor-select" onchange="onCertDonorChange()" style="min-width:160px;min-height:40px;"></select>
+                <select id="cert-honorific-select" onchange="renderCertificate()" style="min-width:130px;min-height:40px;">
                   <option value="श्री">Male → श्री</option>
                   <option value="श्रीमती">Female → श्रीमती</option>
                   <option value="सुश्री">Female → सुश्री</option>
                 </select>
-                <button class="btn btn-primary btn-sm" onclick="downloadCertificatePNG()">📥 PNG डाउनलोड</button>
-                <button class="btn btn-outline btn-sm" onclick="window.print()">🖨️ प्रिंट / PDF</button>
-                <button class="btn btn-success btn-sm" onclick="shareCertificateWhatsApp()">💬 WhatsApp शेयर</button>
+                <button class="btn btn-primary btn-sm" onclick="downloadCertificatePNG()">📥 PNG</button>
+                <button class="btn btn-outline btn-sm" onclick="window.print()">🖨️ PDF</button>
+                <button class="btn btn-success btn-sm" onclick="shareCertificateWhatsApp()">💬 शेयर</button>
               </div>
             </div>
 
@@ -785,7 +879,7 @@
           <div class="card">
             <div class="card-header">
               <div class="card-title">💸 खर्च एवं भुगतान रजिस्टर</div>
-              <button class="btn btn-primary btn-sm admin-only hidden" onclick="openExpenseModal()">+ नया खर्च जोड़ें</button>
+              <button class="btn btn-primary btn-sm admin-only hidden" onclick="openExpenseModal()">+ नया खर्च</button>
             </div>
             <div class="table-wrap">
               <table>
@@ -808,8 +902,8 @@
         <section class="section" id="tab-works">
           <div class="card">
             <div class="card-header">
-              <div class="card-title">🏗️ निर्माण कार्य प्रगति एवं मंदिर फोटो गैलरी</div>
-              <button class="btn btn-primary btn-sm admin-only hidden" onclick="openWorkModal()">+ निर्माण कार्य / फोटो जोड़ें</button>
+              <div class="card-title">🏗️ निर्माण कार्य व मंदिर फोटो</div>
+              <button class="btn btn-primary btn-sm admin-only hidden" onclick="openWorkModal()">+ कार्य / फोटो</button>
             </div>
             <div class="grid-2" id="works-list"></div>
           </div>
@@ -852,14 +946,14 @@
         <section class="section" id="tab-ai">
           <div class="card">
             <div class="card-header">
-              <div class="card-title">🤖 AI मंदिर वित्तीय विश्लेषक व सहायक</div>
-              <button class="btn btn-gold btn-sm" onclick="generateAIHealthReport()">⚡ तुरंत रिपोर्ट बनाएं</button>
+              <div class="card-title">🤖 AI वित्तीय विश्लेषक</div>
+              <button class="btn btn-gold btn-sm" onclick="generateAIHealthReport()">⚡ तुरंत रिपोर्ट</button>
             </div>
             <div class="chat-box" id="ai-chat-box">
               <div class="chat-msg ai">नमस्ते! मैं सरस्वती पूजा समिति (बाघाकोल) का AI विश्लेषक हूँ। आप मुझसे चंदा, खर्च, बैलेंस या निर्माण प्रगति के बारे में कुछ भी पूछ सकते हैं।</div>
             </div>
-            <div style="display:flex;gap:10px;">
-              <input type="text" id="ai-prompt" placeholder="अपना प्रश्न हिंदी या अंग्रेजी में लिखें..." onkeydown="if(event.key==='Enter') sendAIChat()" />
+            <div style="display:flex;gap:8px;">
+              <input type="text" id="ai-prompt" placeholder="अपना प्रश्न लिखें..." onkeydown="if(event.key==='Enter') sendAIChat()" />
               <button class="btn btn-primary" onclick="sendAIChat()">भेजें</button>
             </div>
           </div>
@@ -869,20 +963,20 @@
         <section class="section" id="tab-reports">
           <div class="grid-2">
             <div class="card">
-              <div class="card-header"><div class="card-title">📊 CSV एक्सपोर्ट (Hindi Excel Compatible)</div></div>
-              <p class="text-muted" style="font-size:13.5px;margin-bottom:14px;">UTF-8 BOM एन्कोडिंग के साथ Excel में हिंदी फ़ॉन्ट बिल्कुल सही खुलता है।</p>
+              <div class="card-header"><div class="card-title">📊 CSV एक्सपोर्ट (Excel)</div></div>
+              <p class="text-muted" style="font-size:13.5px;margin-bottom:14px;">UTF-8 BOM एन्कोडिंग के साथ Excel में हिंदी फ़ॉन्ट सही खुलता है।</p>
               <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                <button class="btn btn-success" onclick="exportCSV('donations')">📥 दान रजिस्टर CSV</button>
-                <button class="btn btn-primary" onclick="exportCSV('expenses')">📥 खर्च रजिस्टर CSV</button>
+                <button class="btn btn-success" onclick="exportCSV('donations')">📥 दान CSV</button>
+                <button class="btn btn-primary" onclick="exportCSV('expenses')">📥 खर्च CSV</button>
               </div>
             </div>
 
             <div class="card admin-only hidden">
-              <div class="card-header"><div class="card-title">☁️ पूर्ण JSON बैकअप व रीस्टोर</div></div>
+              <div class="card-header"><div class="card-title">☁️ JSON बैकअप व रीस्टोर</div></div>
               <div style="display:flex;gap:10px;flex-wrap:wrap;">
-                <button class="btn btn-gold" onclick="exportJSONBackup()">💾 JSON बैकअप डाउनलोड</button>
+                <button class="btn btn-gold" onclick="exportJSONBackup()">💾 बैकअप डाउनलोड</button>
                 <label class="btn btn-outline" style="cursor:pointer;">
-                  📂 बैकअप रीस्टोर करें
+                  📂 रीस्टोर करें
                   <input type="file" accept=".json" style="display:none;" onchange="importJSONBackup(event)" />
                 </label>
               </div>
@@ -910,12 +1004,12 @@
           <div class="card super-only hidden">
             <div class="card-header"><div class="card-title">👑 Super Admin Access Portal</div></div>
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
-              <input id="new-admin-uuid" placeholder="Supabase User UUID दर्ज करें..." style="flex:1;min-width:240px;" />
+              <input id="new-admin-uuid" placeholder="Supabase User UUID दर्ज करें..." style="flex:1;min-width:200px;" />
               <button class="btn btn-gold" onclick="grantAdminRole()">⭐ एडमिन बनाएं</button>
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>User UUID</th><th>भूमिका (Role)</th><th>क्रिया</th></tr></thead>
+                <thead><tr><th>User UUID</th><th>भूमिका</th><th>क्रिया</th></tr></thead>
                 <tbody id="admin-list-body"></tbody>
               </table>
             </div>
@@ -924,6 +1018,15 @@
       </main>
     </div>
   </div>
+
+  <!-- Mobile App-Like Bottom Navigation -->
+  <nav class="bottom-nav" id="bottom-nav">
+    <button class="bnav-btn active" data-tab="dashboard" onclick="switchTab('dashboard')"><span class="bnav-icon">🏠</span>होम</button>
+    <button class="bnav-btn" data-tab="donations" onclick="switchTab('donations')"><span class="bnav-icon">🙏</span>दान</button>
+    <button class="bnav-btn" data-tab="works" onclick="switchTab('works')"><span class="bnav-icon">🏗️</span>निर्माण</button>
+    <button class="bnav-btn" data-tab="certificates" onclick="switchTab('certificates')"><span class="bnav-icon">📜</span>प्रमाणपत्र</button>
+    <button class="bnav-btn" onclick="toggleSidebar(true)"><span class="bnav-icon">☰</span>मेनू</button>
+  </nav>
 
   <!-- Modals -->
   <div class="modal-overlay" id="auth-modal">
@@ -1320,11 +1423,14 @@
     function switchTab(tab) {
       document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
       document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.bnav-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('tab-' + tab)?.classList.add('active');
       const btn = document.querySelector(`.nav-item[data-tab="${tab}"]`);
       btn?.classList.add('active');
+      document.querySelector(`.bnav-btn[data-tab="${tab}"]`)?.classList.add('active');
       document.getElementById('page-title').textContent = btn?.textContent.trim() || tab;
       toggleSidebar(false);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
     document.getElementById('nav-list').addEventListener('click', (e) => {
@@ -1559,7 +1665,7 @@
       document.getElementById('works-list').innerHTML = appState.works.map(w => `
         <div class="card" style="margin-bottom:0;">
           ${w.photo ? `<img src="${w.photo}" alt="${w.title}" class="work-photo" />` : ''}
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
             <strong style="font-size:15px;">${w.title}</strong>
             <span class="pill ${w.progress >= 100 ? 'pill-success' : 'pill-warning'}">${w.status}</span>
           </div>
