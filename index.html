@@ -256,6 +256,7 @@
       white-space: nowrap;
     }
     .btn:active { transform: scale(0.97); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-dark); }
     .btn-gold { background: var(--gold); color: #1f1a14; }
@@ -802,6 +803,7 @@
               <div class="card-title">🙏 चंदा / दान रजिस्टर</div>
               <div class="header-controls">
                 <input type="text" id="donation-search" placeholder="दानदाता या रसीद खोजें..." oninput="renderDonations()" style="min-width:180px;flex:1;min-height:40px;" />
+                <button class="btn btn-gold btn-sm admin-only hidden sync-public-btn" onclick="forceSyncToPublic()">🔄 पब्लिक व्यू सिंक</button>
                 <button class="btn btn-primary btn-sm admin-only hidden" onclick="openDonationModal()">+ नया दान</button>
               </div>
             </div>
@@ -1003,7 +1005,10 @@
               <div class="form-group"><label>कोषाध्यक्ष का नाम</label><input id="set-treasurer" /></div>
               <div class="form-group full"><label>पूरा पता</label><textarea id="set-address"></textarea></div>
             </div>
-            <button class="btn btn-primary admin-only hidden" onclick="saveSettings()">💾 सेटिंग सुरक्षित करें</button>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;">
+              <button class="btn btn-primary admin-only hidden" onclick="saveSettings()">💾 सेटिंग सुरक्षित करें</button>
+              <button class="btn btn-gold admin-only hidden sync-public-btn" onclick="forceSyncToPublic()">🔄 पब्लिक व्यू सिंक करें</button>
+            </div>
           </div>
 
           <div class="card super-only hidden">
@@ -1185,6 +1190,8 @@
     let currentUser = null;
     let userRole = 'public'; // 'public' | 'admin' | 'master_admin'
     let memberships = [];
+    let lastSyncTime = 0;
+    let realtimeTimer = null;
 
     const DEFAULT_STATE = {
       settings: {
@@ -1368,7 +1375,7 @@
     }
 
     // =========================================================================
-    // 5. SUPABASE CLOUD SYNC & REALTIME
+    // 5. SUPABASE CLOUD SYNC, LOW-LOG FORCE SYNC & DEBOUNCED REALTIME
     // =========================================================================
     async function loadCloudData() {
       try {
@@ -1427,10 +1434,63 @@
       renderAll();
     }
 
+    // Low-log Sync: 30s cooldown + diff check before writing to public_state
+    async function forceSyncToPublic() {
+      if (userRole === 'public') return;
+
+      const now = Date.now();
+      if (now - lastSyncTime < 30000) {
+        return showToast('⏳ कृपया दोबारा सिंक करने से पहले 30 सेकंड प्रतीक्षा करें।');
+      }
+
+      const btns = document.querySelectorAll('.sync-public-btn');
+      btns.forEach((b) => { b.disabled = true; });
+
+      try {
+        const publicPayload = sanitizeForPublic(appState);
+
+        const { data: currentPub } = await sb
+          .from('public_state')
+          .select('data')
+          .eq('org_id', CONFIG.ORG_ID)
+          .maybeSingle();
+
+        if (JSON.stringify(currentPub?.data) === JSON.stringify(publicPayload)) {
+          lastSyncTime = now;
+          return showToast('✅ पब्लिक डेटा पहले से ही पूरी तरह सिंक है!');
+        }
+
+        const { error } = await sb
+          .from('public_state')
+          .upsert({
+            org_id: CONFIG.ORG_ID,
+            data: publicPayload,
+            updated_at: new Date().toISOString()
+          });
+
+        if (error) throw error;
+
+        lastSyncTime = now;
+        showToast('✅ पब्लिक व्यू सफलतापूर्वक सिंक हो गया!');
+      } catch (err) {
+        console.error('Force sync error:', err);
+        showToast('❌ सिंक विफल: ' + (err.message || 'Error'));
+      } finally {
+        btns.forEach((b) => { b.disabled = false; });
+      }
+    }
+
+    function scheduleRealtimeReload() {
+      clearTimeout(realtimeTimer);
+      realtimeTimer = setTimeout(() => {
+        loadCloudData();
+      }, 1500); // 1.5s debounce to avoid excess Supabase reads/logs
+    }
+
     function initRealtime() {
       sb.channel('samiti-realtime-' + CONFIG.ORG_ID)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state', filter: `org_id=eq.${CONFIG.ORG_ID}` }, loadCloudData)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'public_state', filter: `org_id=eq.${CONFIG.ORG_ID}` }, loadCloudData)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state', filter: `org_id=eq.${CONFIG.ORG_ID}` }, scheduleRealtimeReload)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'public_state', filter: `org_id=eq.${CONFIG.ORG_ID}` }, scheduleRealtimeReload)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'donation_submissions', filter: `org_id=eq.${CONFIG.ORG_ID}` }, () => showToast('🔔 नया ऑनलाइन दान अनुरोध प्राप्त हुआ!'))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'memberships', filter: `org_id=eq.${CONFIG.ORG_ID}` }, loadMemberships)
         .subscribe();
