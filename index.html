@@ -44,7 +44,12 @@
       --safe-bottom: env(safe-area-inset-bottom, 0px);
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
 
     html, body {
       font-family: 'Noto Sans Devanagari', 'Inter', system-ui, -apple-system, sans-serif;
@@ -1108,7 +1113,7 @@
           <select id="wk-status"><option>योजित (Planned)</option><option>प्रगति पर (In Progress)</option><option>पूर्ण (Completed)</option></select>
         </div>
         <div class="form-group"><label>प्रगति (%)</label><input id="wk-progress" type="number" min="0" max="100" value="0" /></div>
-        <div class="form-group full"><label>मंदिर की फोटो अपलोड करें (वैकल्पिक)</label><input id="wk-photo-file" type="file" accept="image/*" /></div>
+        <div class="form-group full"><label>मंदिर की फोटो अपलोड करें (वैकल्पिक, स्वतः WebP में कंप्रेस होगी)</label><input id="wk-photo-file" type="file" accept="image/*" /></div>
       </div>
       <button class="btn btn-primary" style="width:100%;" onclick="addWork()">सहेजें</button>
     </div>
@@ -1160,16 +1165,25 @@
   <div class="toast-wrap" id="toast-wrap"></div>
 
   <script>
-    const SUPABASE_URL = 'https://gqafkqrxlheqkimbiwyb.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable__vChhnt9fq04yr2SC7Igiw_N_xunUma';
-    const ORG_ID = '2cd73205-da29-4844-a67e-76dca9bce645';
-    const MASTER_SUPER_ADMIN_ID = '357f2d7f-186b-4119-9fec-7447fb3821de';
-    const MASTER_SUPER_ADMIN_EMAIL = 'princekumarr174@gmail.com';
+    // =========================================================================
+    // 1. CONFIGURATION (Supabase & Organization)
+    // =========================================================================
+    const CONFIG = {
+      SUPABASE_URL: 'https://gqafkqrxlheqkimbiwyb.supabase.co',
+      SUPABASE_KEY: 'sb_publishable__vChhnt9fq04yr2SC7Igiw_N_xunUma',
+      ORG_ID: '2cd73205-da29-4844-a67e-76dca9bce645',
+      MASTER_ADMIN_ID: '357f2d7f-186b-4119-9fec-7447fb3821de',
+      MASTER_ADMIN_EMAIL: 'princekumarr174@gmail.com',
+      STORAGE_BUCKET: 'mandir-photos'
+    };
 
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
 
+    // =========================================================================
+    // 2. STATE MANAGEMENT
+    // =========================================================================
     let currentUser = null;
-    let userRole = 'public';
+    let userRole = 'public'; // 'public' | 'admin' | 'master_admin'
     let memberships = [];
 
     const DEFAULT_STATE = {
@@ -1191,8 +1205,12 @@
       notices: []
     };
 
-    let appState = structuredClone(DEFAULT_STATE);
+    let appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
 
+    // =========================================================================
+    // 3. HELPER UTILITIES
+    // =========================================================================
+    const $ = (id) => document.getElementById(id);
     const uid = () => 'id_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
     const fmtINR = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
     const todayISO = () => new Date().toISOString().split('T')[0];
@@ -1203,11 +1221,12 @@
       return 'श्री';
     }
 
-    function showToast(msg) {
-      const wrap = document.getElementById('toast-wrap');
+    function showToast(message) {
+      const wrap = $('toast-wrap');
+      if (!wrap) return;
       const el = document.createElement('div');
       el.className = 'toast';
-      el.textContent = msg;
+      el.textContent = message;
       wrap.appendChild(el);
       setTimeout(() => el.remove(), 3500);
     }
@@ -1215,31 +1234,79 @@
     function numToHindiWords(num) {
       num = Math.floor(Number(num) || 0);
       if (num === 0) return 'शून्य रुपये मात्र';
-      const ones = ['', 'एक', 'दो', 'तीन', 'चार', 'पांच', 'छह', 'सात', 'आठ', 'नौ', 'दस',
-        'ग्यारह', 'बारह', 'तेरह', 'चौदह', 'पंद्रह', 'सोलह', 'सत्रह', 'अठारह', 'उन्नीस', 'बीस'];
+
+      const ones = [
+        '', 'एक', 'दो', 'तीन', 'चार', 'पांच', 'छह', 'सात', 'आठ', 'नौ', 'दस',
+        'ग्यारह', 'बारह', 'तेरह', 'चौदह', 'पंद्रह', 'सोलह', 'सत्रह', 'अठारह', 'उन्नीस', 'बीस'
+      ];
       const tens = ['', '', 'बीस', 'तीस', 'चालीस', 'पचास', 'साठ', 'सत्तर', 'अस्सी', 'नब्बे'];
+
       const twoDigit = (n) => {
         if (n <= 20) return ones[n];
-        const t = Math.floor(n / 10), o = n % 10;
+        const t = Math.floor(n / 10);
+        const o = n % 10;
         return tens[t] + (o ? ' ' + ones[o] : '');
       };
+
       let str = '';
       const crore = Math.floor(num / 10000000); num %= 10000000;
       const lakh = Math.floor(num / 100000); num %= 100000;
       const thousand = Math.floor(num / 1000); num %= 1000;
       const hundred = Math.floor(num / 100); num %= 100;
+
       if (crore) str += twoDigit(crore) + ' करोड़ ';
       if (lakh) str += twoDigit(lakh) + ' लाख ';
       if (thousand) str += twoDigit(thousand) + ' हजार ';
       if (hundred) str += ones[hundred] + ' सौ ';
       if (num) str += twoDigit(num) + ' ';
-      return (str.trim() + ' रुपये मात्र');
+
+      return str.trim() + ' रुपये मात्र';
     }
 
+    // Image Compressor (WebP format, max 1280px, ~72% quality)
+    function compressImage(file, maxWidth = 1280, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const reader = new FileReader();
+
+        reader.onload = (e) => { img.src = e.target.result; };
+        reader.onerror = reject;
+
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          let { width, height } = img;
+
+          if (width > maxWidth) {
+            height = Math.round((height * maxWidth) / width);
+            width = maxWidth;
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          canvas.toBlob(
+            (blob) => blob ? resolve(blob) : reject(new Error('Image compression failed')),
+            'image/webp',
+            quality
+          );
+        };
+
+        img.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // =========================================================================
+    // 4. DATA MERGE & SANITIZATION
+    // =========================================================================
     function mergeById(arrA = [], arrB = []) {
       const map = new Map();
-      [...arrA, ...arrB].forEach(item => {
-        if (item && item.id) map.set(item.id, { ...(map.get(item.id) || {}), ...item });
+      [...arrA, ...arrB].forEach((item) => {
+        if (item && item.id) {
+          map.set(item.id, { ...(map.get(item.id) || {}), ...item });
+        }
       });
       return Array.from(map.values());
     }
@@ -1247,6 +1314,7 @@
     function mergeDbStates(privateState, publicState) {
       const p = privateState || {};
       const pub = publicState || {};
+
       return {
         settings: { ...DEFAULT_STATE.settings, ...(pub.settings || {}), ...(p.settings || {}) },
         donations: mergeById(pub.donations, p.donations).sort((a, b) => (b.date || '').localeCompare(a.date || '')),
@@ -1261,71 +1329,118 @@
     function sanitizeForPublic(state) {
       return {
         settings: { ...state.settings },
-        donations: (state.donations || []).filter(d => d.verified !== false).map(d => ({
-          id: d.id, name: d.name, gender: d.gender || 'male', amount: d.amount, date: d.date, receipt: d.receipt, method: d.method, verified: true
-        })),
-        expenses: (state.expenses || []).map(e => ({
-          id: e.id, date: e.date, category: e.category, description: e.description, amount: e.amount
+        donations: (state.donations || [])
+          .filter((d) => d.verified !== false)
+          .map((d) => ({
+            id: d.id,
+            name: d.name,
+            gender: d.gender || 'male',
+            amount: d.amount,
+            date: d.date,
+            receipt: d.receipt,
+            method: d.method,
+            verified: true
+          })),
+        expenses: (state.expenses || []).map((e) => ({
+          id: e.id,
+          date: e.date,
+          category: e.category,
+          description: e.description,
+          amount: e.amount
         })),
         works: state.works || [],
-        members: (state.members || []).map(m => ({
-          id: m.id, name: m.name, role: m.role, public_contact: m.public_contact,
+        members: (state.members || []).map((m) => ({
+          id: m.id,
+          name: m.name,
+          role: m.role,
+          public_contact: m.public_contact,
           phone: m.public_contact ? m.phone : ''
         })),
-        meetings: (state.meetings || []).map(mt => ({
-          id: mt.id, date: mt.date, location: mt.location, decisions: mt.decisions, nextDate: mt.nextDate
+        meetings: (state.meetings || []).map((mt) => ({
+          id: mt.id,
+          date: mt.date,
+          location: mt.location,
+          decisions: mt.decisions,
+          nextDate: mt.nextDate
         })),
         notices: state.notices || []
       };
     }
 
+    // =========================================================================
+    // 5. SUPABASE CLOUD SYNC & REALTIME
+    // =========================================================================
     async function loadCloudData() {
       try {
-        const [{ data: pubRow }, privRes] = await Promise.all([
-          sb.from('public_state').select('data').eq('org_id', ORG_ID).maybeSingle(),
-          userRole !== 'public'
-            ? sb.from('app_state').select('data').eq('org_id', ORG_ID).maybeSingle()
-            : Promise.resolve({ data: null })
-        ]);
-        appState = mergeDbStates(privRes?.data?.data, pubRow?.data);
+        const publicPromise = sb
+          .from('public_state')
+          .select('data')
+          .eq('org_id', CONFIG.ORG_ID)
+          .maybeSingle();
+
+        const privatePromise = userRole !== 'public'
+          ? sb.from('app_state').select('data').eq('org_id', CONFIG.ORG_ID).maybeSingle()
+          : Promise.resolve({ data: null });
+
+        const [pubRes, privRes] = await Promise.all([publicPromise, privatePromise]);
+
+        if (pubRes.error) console.error('public_state load error:', pubRes.error);
+        if (privRes.error) console.error('app_state load error:', privRes.error);
+
+        appState = mergeDbStates(privRes?.data?.data, pubRes?.data?.data);
         renderAll();
       } catch (err) {
         console.error('Sync error:', err);
+        showToast('डेटा लोड करने में त्रुटि आई');
       }
     }
 
     async function saveCloudData() {
-      if (userRole === 'public') return showToast('केवल एडमिन डेटा सहेज सकते हैं');
+      if (userRole === 'public') {
+        return showToast('केवल एडमिन डेटा सहेज सकते हैं');
+      }
+
       const publicPayload = sanitizeForPublic(appState);
+
       try {
         const { error: rpcErr } = await sb.rpc('admin_save_states', {
-          p_org_id: ORG_ID,
+          p_org_id: CONFIG.ORG_ID,
           p_app_state: appState,
           p_public_state: publicPayload
         });
         if (rpcErr) throw rpcErr;
         showToast('✅ डेटा क्लाउड पर सुरक्षित हो गया!');
-      } catch {
-        await Promise.all([
-          sb.from('app_state').upsert({ org_id: ORG_ID, data: appState, updated_at: new Date().toISOString() }),
-          sb.from('public_state').upsert({ org_id: ORG_ID, data: publicPayload, updated_at: new Date().toISOString() })
+      } catch (err) {
+        console.warn('RPC fallback to direct upsert:', err);
+        const now = new Date().toISOString();
+        const [r1, r2] = await Promise.all([
+          sb.from('app_state').upsert({ org_id: CONFIG.ORG_ID, data: appState, updated_at: now }),
+          sb.from('public_state').upsert({ org_id: CONFIG.ORG_ID, data: publicPayload, updated_at: now })
         ]);
+        if (r1.error || r2.error) {
+          console.error('Save error:', r1.error || r2.error);
+          return showToast('❌ डेटा सहेजने में त्रुटि आई');
+        }
         showToast('✅ डेटा सिंक हो गया!');
       }
+
       renderAll();
     }
 
     function initRealtime() {
-      sb.channel('samiti-realtime-' + ORG_ID)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state', filter: `org_id=eq.${ORG_ID}` }, () => loadCloudData())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'public_state', filter: `org_id=eq.${ORG_ID}` }, () => loadCloudData())
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'donation_submissions', filter: `org_id=eq.${ORG_ID}` }, () => showToast('🔔 नया ऑनलाइन दान अनुरोध प्राप्त हुआ!'))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'memberships', filter: `org_id=eq.${ORG_ID}` }, () => loadMemberships())
+      sb.channel('samiti-realtime-' + CONFIG.ORG_ID)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'app_state', filter: `org_id=eq.${CONFIG.ORG_ID}` }, loadCloudData)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'public_state', filter: `org_id=eq.${CONFIG.ORG_ID}` }, loadCloudData)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'donation_submissions', filter: `org_id=eq.${CONFIG.ORG_ID}` }, () => showToast('🔔 नया ऑनलाइन दान अनुरोध प्राप्त हुआ!'))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'memberships', filter: `org_id=eq.${CONFIG.ORG_ID}` }, loadMemberships)
         .subscribe();
     }
 
+    // =========================================================================
+    // 6. AUTHENTICATION & ROLE MANAGEMENT
+    // =========================================================================
     function togglePasswordVisibility() {
-      const inp = document.getElementById('login-password');
+      const inp = $('login-password');
       inp.type = inp.type === 'password' ? 'text' : 'password';
     }
 
@@ -1340,16 +1455,26 @@
         });
         return;
       }
-      document.getElementById('auth-modal').classList.add('show');
+      $('auth-modal').classList.add('show');
     }
 
     async function handleLogin() {
-      const email = document.getElementById('login-email').value.trim();
-      const password = document.getElementById('login-password').value;
-      const errEl = document.getElementById('auth-error');
+      const email = $('login-email').value.trim();
+      const password = $('login-password').value;
+      const errEl = $('auth-error');
       errEl.textContent = '';
+
+      if (!email || !password) {
+        errEl.textContent = 'कृपया ईमेल और पासवर्ड दर्ज करें।';
+        return;
+      }
+
       const { data, error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) { errEl.textContent = 'लॉगिन विफल: ' + error.message; return; }
+      if (error) {
+        errEl.textContent = 'लॉगिन विफल: ' + error.message;
+        return;
+      }
+
       currentUser = data.user;
       await resolveUserRole();
       closeModal('auth-modal');
@@ -1358,22 +1483,38 @@
     }
 
     async function resolveUserRole() {
-      if (!currentUser) { userRole = 'public'; updateRoleUI(); return; }
-      if (currentUser.id === MASTER_SUPER_ADMIN_ID || currentUser.email === MASTER_SUPER_ADMIN_EMAIL) {
+      if (!currentUser) {
+        userRole = 'public';
+        updateRoleUI();
+        return;
+      }
+
+      if (currentUser.id === CONFIG.MASTER_ADMIN_ID || currentUser.email === CONFIG.MASTER_ADMIN_EMAIL) {
         userRole = 'master_admin';
       } else {
-        const { data } = await sb.from('memberships').select('role').eq('org_id', ORG_ID).eq('user_id', currentUser.id).maybeSingle();
-        userRole = (data?.role === 'super_admin') ? 'master_admin' : (data?.role === 'admin' ? 'admin' : 'public');
+        const { data } = await sb
+          .from('memberships')
+          .select('role')
+          .eq('org_id', CONFIG.ORG_ID)
+          .eq('user_id', currentUser.id)
+          .maybeSingle();
+
+        userRole = data?.role === 'super_admin'
+          ? 'master_admin'
+          : (data?.role === 'admin' ? 'admin' : 'public');
       }
+
       updateRoleUI();
       if (userRole === 'master_admin') loadMemberships();
     }
 
     function updateRoleUI() {
-      const badge = document.getElementById('role-badge');
-      const sText = document.getElementById('sidebar-role-text');
-      const authBtn = document.getElementById('auth-btn');
+      const badge = $('role-badge');
+      const sText = $('sidebar-role-text');
+      const authBtn = $('auth-btn');
+
       badge.className = 'role-badge';
+
       if (userRole === 'master_admin') {
         badge.textContent = '👑 Master Super Admin (स्वामी)';
         badge.classList.add('super');
@@ -1386,233 +1527,306 @@
         badge.textContent = '🌐 सार्वजनिक दर्शक';
         sText.textContent = '🌐 सार्वजनिक दर्शक';
       }
+
       authBtn.textContent = currentUser ? 'लॉगआउट' : 'लॉगिन';
-      document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', userRole === 'public'));
-      document.querySelectorAll('.super-only').forEach(el => el.classList.toggle('hidden', userRole !== 'master_admin'));
+      document.querySelectorAll('.admin-only').forEach((el) => el.classList.toggle('hidden', userRole === 'public'));
+      document.querySelectorAll('.super-only').forEach((el) => el.classList.toggle('hidden', userRole !== 'master_admin'));
     }
 
     async function loadMemberships() {
-      const { data } = await sb.from('memberships').select('*').eq('org_id', ORG_ID);
+      const { data } = await sb.from('memberships').select('*').eq('org_id', CONFIG.ORG_ID);
       memberships = data || [];
-      document.getElementById('admin-list-body').innerHTML = memberships.map(m => {
-        const isMaster = m.user_id === MASTER_SUPER_ADMIN_ID;
-        return `<tr>
-          <td><code>${m.user_id}</code></td>
-          <td><span class="pill ${isMaster ? 'pill-success' : 'pill-neutral'}">${isMaster ? 'Master Super Admin' : m.role}</span></td>
-          <td>${isMaster ? '<span class="text-muted">सुरक्षित</span>' : `<button class="btn btn-danger btn-sm" onclick="revokeAdminRole('${m.user_id}')">हटाएं</button>`}</td>
-        </tr>`;
+      $('admin-list-body').innerHTML = memberships.map((m) => {
+        const isMaster = m.user_id === CONFIG.MASTER_ADMIN_ID;
+        return `
+          <tr>
+            <td><code>${m.user_id}</code></td>
+            <td><span class="pill ${isMaster ? 'pill-success' : 'pill-neutral'}">${isMaster ? 'Master Super Admin' : m.role}</span></td>
+            <td>${isMaster ? '<span class="text-muted">सुरक्षित</span>' : `<button class="btn btn-danger btn-sm" onclick="revokeAdminRole('${m.user_id}')">हटाएं</button>`}</td>
+          </tr>
+        `;
       }).join('');
     }
 
     async function grantAdminRole() {
-      const uuid = document.getElementById('new-admin-uuid').value.trim();
+      const uuid = $('new-admin-uuid').value.trim();
       if (!uuid) return;
-      await sb.from('memberships').upsert({ org_id: ORG_ID, user_id: uuid, role: 'admin' });
-      document.getElementById('new-admin-uuid').value = '';
+      await sb.from('memberships').upsert({ org_id: CONFIG.ORG_ID, user_id: uuid, role: 'admin' });
+      $('new-admin-uuid').value = '';
       showToast('नया एडमिन नियुक्त किया गया');
       loadMemberships();
     }
 
     async function revokeAdminRole(uuid) {
-      if (uuid === MASTER_SUPER_ADMIN_ID) return;
-      await sb.from('memberships').delete().eq('org_id', ORG_ID).eq('user_id', uuid);
+      if (uuid === CONFIG.MASTER_ADMIN_ID) return;
+      await sb.from('memberships').delete().eq('org_id', CONFIG.ORG_ID).eq('user_id', uuid);
       showToast('एडमिन अधिकार हटाया गया');
       loadMemberships();
     }
 
+    // =========================================================================
+    // 7. NAVIGATION & MODALS
+    // =========================================================================
     function switchTab(tab) {
-      document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
-      document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
-      document.querySelectorAll('.bnav-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById('tab-' + tab)?.classList.add('active');
-      const btn = document.querySelector(`.nav-item[data-tab="${tab}"]`);
-      btn?.classList.add('active');
+      document.querySelectorAll('.section').forEach((s) => s.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach((b) => b.classList.remove('active'));
+      document.querySelectorAll('.bnav-btn').forEach((b) => b.classList.remove('active'));
+
+      const targetSection = $('tab-' + tab);
+      if (targetSection) targetSection.classList.add('active');
+
+      const navBtn = document.querySelector(`.nav-item[data-tab="${tab}"]`);
+      if (navBtn) {
+        navBtn.classList.add('active');
+        $('page-title').textContent = navBtn.textContent.trim();
+      }
+
       document.querySelector(`.bnav-btn[data-tab="${tab}"]`)?.classList.add('active');
-      document.getElementById('page-title').textContent = btn?.textContent.trim() || tab;
       toggleSidebar(false);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
-    document.getElementById('nav-list').addEventListener('click', (e) => {
+    $('nav-list').addEventListener('click', (e) => {
       const btn = e.target.closest('.nav-item');
       if (btn?.dataset.tab) switchTab(btn.dataset.tab);
     });
 
     function toggleSidebar(open) {
-      document.getElementById('sidebar').classList.toggle('open', open);
-      document.getElementById('backdrop').classList.toggle('show', open);
+      $('sidebar').classList.toggle('open', open);
+      $('backdrop').classList.toggle('show', open);
     }
 
-    function closeModal(id) { document.getElementById(id).classList.remove('show'); }
-    function openPublicDonateModal() { document.getElementById('public-donate-modal').classList.add('show'); }
-    function openDonationModal() { document.getElementById('dn-date').value = todayISO(); document.getElementById('donation-modal').classList.add('show'); }
-    function openExpenseModal() { document.getElementById('ex-date').value = todayISO(); document.getElementById('expense-modal').classList.add('show'); }
-    function openWorkModal() { document.getElementById('wk-photo-file').value = ''; document.getElementById('work-modal').classList.add('show'); }
-    function openMemberModal() { document.getElementById('member-modal').classList.add('show'); }
-    function openMeetingModal() { document.getElementById('mt-date').value = todayISO(); document.getElementById('meeting-modal').classList.add('show'); }
-    function openNoticeModal() { document.getElementById('nt-date').value = todayISO(); document.getElementById('notice-modal').classList.add('show'); }
+    function closeModal(id) { $(id).classList.remove('show'); }
+    function openPublicDonateModal() { $('public-donate-modal').classList.add('show'); }
+    function openDonationModal() { $('dn-date').value = todayISO(); $('donation-modal').classList.add('show'); }
+    function openExpenseModal() { $('ex-date').value = todayISO(); $('expense-modal').classList.add('show'); }
+    function openWorkModal() { $('wk-photo-file').value = ''; $('work-modal').classList.add('show'); }
+    function openMemberModal() { $('member-modal').classList.add('show'); }
+    function openMeetingModal() { $('mt-date').value = todayISO(); $('meeting-modal').classList.add('show'); }
+    function openNoticeModal() { $('nt-date').value = todayISO(); $('notice-modal').classList.add('show'); }
 
+    // =========================================================================
+    // 8. CRUD OPERATIONS
+    // =========================================================================
     async function submitPublicDonation() {
-      const name = document.getElementById('pd-name').value.trim();
-      const amount = Number(document.getElementById('pd-amount').value);
+      const name = $('pd-name').value.trim();
+      const amount = Number($('pd-amount').value);
       if (!name || !amount) return showToast('कृपया नाम और राशि दर्ज करें');
+
       const token = 'TOK-' + Math.random().toString(36).slice(2, 8).toUpperCase();
-      await sb.from('donation_submissions').insert({
-        org_id: ORG_ID, name, amount,
-        gender: document.getElementById('pd-gender').value,
-        phone: document.getElementById('pd-phone').value.trim(),
-        utr: document.getElementById('pd-utr').value.trim(),
-        note: document.getElementById('pd-note').value.trim(),
-        tracking_token: token, status: 'pending'
+      const { error } = await sb.from('donation_submissions').insert({
+        org_id: CONFIG.ORG_ID,
+        name,
+        amount,
+        gender: $('pd-gender').value,
+        phone: $('pd-phone').value.trim(),
+        utr: $('pd-utr').value.trim(),
+        note: $('pd-note').value.trim(),
+        tracking_token: token,
+        status: 'pending'
       });
+
+      if (error) return showToast('❌ जमा करने में त्रुटि: ' + error.message);
+
       closeModal('public-donate-modal');
       showToast(`धन्यवाद! आपका ट्रैकिंग टोकन: ${token}`);
     }
 
     function addDonation() {
-      const name = document.getElementById('dn-name').value.trim();
-      const amount = Number(document.getElementById('dn-amount').value);
-      if (!name || !amount) return;
+      const name = $('dn-name').value.trim();
+      const amount = Number($('dn-amount').value);
+      if (!name || !amount) return showToast('कृपया नाम और राशि दर्ज करें');
+
       appState.donations.unshift({
-        id: uid(), name, amount,
-        gender: document.getElementById('dn-gender').value,
-        date: document.getElementById('dn-date').value || todayISO(),
-        receipt: document.getElementById('dn-receipt').value.trim() || ('REC-' + (appState.donations.length + 1)),
-        method: document.getElementById('dn-method').value,
-        verified: document.getElementById('dn-verified').value === 'true'
+        id: uid(),
+        name,
+        amount,
+        gender: $('dn-gender').value,
+        date: $('dn-date').value || todayISO(),
+        receipt: $('dn-receipt').value.trim() || ('REC-' + (appState.donations.length + 1)),
+        method: $('dn-method').value,
+        verified: $('dn-verified').value === 'true'
       });
+
       closeModal('donation-modal');
       saveCloudData();
     }
 
     function toggleVerifyDonation(id) {
-      const d = appState.donations.find(x => x.id === id);
-      if (d) { d.verified = !d.verified; saveCloudData(); }
+      const d = appState.donations.find((x) => x.id === id);
+      if (d) {
+        d.verified = !d.verified;
+        saveCloudData();
+      }
     }
 
     function deleteItem(key, id) {
       if (!confirm('क्या आप वाकई हटाना चाहते हैं?')) return;
-      appState[key] = appState[key].filter(x => x.id !== id);
+      appState[key] = appState[key].filter((x) => x.id !== id);
       saveCloudData();
     }
 
     function addExpense() {
-      const amount = Number(document.getElementById('ex-amount').value);
-      const description = document.getElementById('ex-desc').value.trim();
-      if (!amount || !description) return;
+      const amount = Number($('ex-amount').value);
+      const description = $('ex-desc').value.trim();
+      if (!amount || !description) return showToast('कृपया राशि और विवरण दर्ज करें');
+
       appState.expenses.unshift({
         id: uid(),
-        date: document.getElementById('ex-date').value || todayISO(),
-        category: document.getElementById('ex-cat').value,
-        amount, description
+        date: $('ex-date').value || todayISO(),
+        category: $('ex-cat').value,
+        amount,
+        description
       });
+
       closeModal('expense-modal');
       saveCloudData();
     }
 
-    function addWork() {
-      const title = document.getElementById('wk-title').value.trim();
-      if (!title) return;
-      const file = document.getElementById('wk-photo-file').files[0];
-      const pushWork = (photoData) => {
-        appState.works.push({
-          id: uid(), title,
-          status: document.getElementById('wk-status').value,
-          progress: Math.min(100, Math.max(0, Number(document.getElementById('wk-progress').value) || 0)),
-          photo: photoData || ''
-        });
-        closeModal('work-modal');
-        saveCloudData();
-      };
+    // Compress & Upload Work Photo to Supabase Storage
+    async function addWork() {
+      const title = $('wk-title').value.trim();
+      if (!title) return showToast('कृपया कार्य का नाम दर्ज करें');
+
+      const file = $('wk-photo-file').files[0];
+      let photoUrl = '';
+
       if (file) {
-        const reader = new FileReader();
-        reader.onload = (e) => pushWork(e.target.result);
-        reader.readAsDataURL(file);
-      } else {
-        pushWork('');
+        try {
+          showToast('⏳ फोटो कंप्रेस व अपलोड हो रही है...');
+          const compressedBlob = await compressImage(file, 1280, 0.72);
+          const filePath = `${CONFIG.ORG_ID}/${Date.now()}_${uid()}.webp`;
+
+          const { error: uploadError } = await sb.storage
+            .from(CONFIG.STORAGE_BUCKET)
+            .upload(filePath, compressedBlob, {
+              contentType: 'image/webp',
+              upsert: false
+            });
+
+          if (uploadError) throw uploadError;
+
+          const { data: pubData } = sb.storage
+            .from(CONFIG.STORAGE_BUCKET)
+            .getPublicUrl(filePath);
+
+          photoUrl = pubData.publicUrl;
+        } catch (err) {
+          console.error('Photo upload error:', err);
+          return showToast('❌ फोटो अपलोड विफल: ' + (err.message || 'Storage Error'));
+        }
       }
+
+      appState.works.push({
+        id: uid(),
+        title,
+        status: $('wk-status').value,
+        progress: Math.min(100, Math.max(0, Number($('wk-progress').value) || 0)),
+        photo: photoUrl
+      });
+
+      closeModal('work-modal');
+      saveCloudData();
     }
 
     function addMember() {
-      const name = document.getElementById('mb-name').value.trim();
-      if (!name) return;
+      const name = $('mb-name').value.trim();
+      if (!name) return showToast('कृपया सदस्य का नाम दर्ज करें');
+
       appState.members.push({
-        id: uid(), name,
-        role: document.getElementById('mb-role').value,
-        phone: document.getElementById('mb-phone').value.trim(),
-        public_contact: document.getElementById('mb-public').value === 'true'
+        id: uid(),
+        name,
+        role: $('mb-role').value,
+        phone: $('mb-phone').value.trim(),
+        public_contact: $('mb-public').value === 'true'
       });
+
       closeModal('member-modal');
       saveCloudData();
     }
 
     function addMeeting() {
-      const decisions = document.getElementById('mt-decisions').value.trim();
-      if (!decisions) return;
+      const decisions = $('mt-decisions').value.trim();
+      if (!decisions) return showToast('कृपया मुख्य निर्णय दर्ज करें');
+
       appState.meetings.unshift({
         id: uid(),
-        date: document.getElementById('mt-date').value || todayISO(),
-        location: document.getElementById('mt-loc').value.trim() || 'बाघाकोल मंदिर परिसर',
-        nextDate: document.getElementById('mt-next').value || '-',
+        date: $('mt-date').value || todayISO(),
+        location: $('mt-loc').value.trim() || 'बाघाकोल मंदिर परिसर',
+        nextDate: $('mt-next').value || '-',
         decisions
       });
+
       closeModal('meeting-modal');
       saveCloudData();
     }
 
     function addNotice() {
-      const title = document.getElementById('nt-title').value.trim();
-      const content = document.getElementById('nt-content').value.trim();
-      if (!title || !content) return;
+      const title = $('nt-title').value.trim();
+      const content = $('nt-content').value.trim();
+      if (!title || !content) return showToast('कृपया शीर्षक और विवरण दर्ज करें');
+
       appState.notices.unshift({
-        id: uid(), title, content,
-        category: document.getElementById('nt-cat').value,
-        date: document.getElementById('nt-date').value || todayISO()
+        id: uid(),
+        title,
+        content,
+        category: $('nt-cat').value,
+        date: $('nt-date').value || todayISO()
       });
+
       closeModal('notice-modal');
       saveCloudData();
     }
 
     function saveSettings() {
       appState.settings = {
-        name: document.getElementById('set-name').value.trim(),
-        location: document.getElementById('set-loc').value.trim(),
-        targetBudget: Number(document.getElementById('set-target').value) || 500000,
-        phone: document.getElementById('set-phone').value.trim(),
-        president: document.getElementById('set-president').value.trim(),
-        secretary: document.getElementById('set-secretary').value.trim(),
-        treasurer: document.getElementById('set-treasurer').value.trim(),
-        address: document.getElementById('set-address').value.trim()
+        name: $('set-name').value.trim(),
+        location: $('set-loc').value.trim(),
+        targetBudget: Number($('set-target').value) || 500000,
+        phone: $('set-phone').value.trim(),
+        president: $('set-president').value.trim(),
+        secretary: $('set-secretary').value.trim(),
+        treasurer: $('set-treasurer').value.trim(),
+        address: $('set-address').value.trim()
       };
       saveCloudData();
     }
 
+    // =========================================================================
+    // 9. UI RENDERING
+    // =========================================================================
     function renderAll() {
-      const verified = appState.donations.filter(d => d.verified !== false);
+      const verified = appState.donations.filter((d) => d.verified !== false);
       const totalDon = verified.reduce((s, d) => s + Number(d.amount || 0), 0);
       const totalExp = appState.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
       const balance = totalDon - totalExp;
       const target = Number(appState.settings.targetBudget) || 500000;
       const pct = Math.min(100, Math.round((totalDon / target) * 100));
 
-      document.getElementById('hero-org-name').textContent = `${appState.settings.name} - ${appState.settings.location}`;
-      document.getElementById('stat-donations').textContent = fmtINR(totalDon);
-      document.getElementById('stat-expenses').textContent = fmtINR(totalExp);
-      document.getElementById('stat-balance').textContent = fmtINR(balance);
-      document.getElementById('stat-donors').textContent = verified.length;
-      document.getElementById('goal-text').textContent = `${fmtINR(totalDon)} / ${fmtINR(target)} (${pct}%)`;
-      document.getElementById('goal-bar').style.width = pct + '%';
+      $('hero-org-name').textContent = `${appState.settings.name} - ${appState.settings.location}`;
+      $('stat-donations').textContent = fmtINR(totalDon);
+      $('stat-expenses').textContent = fmtINR(totalExp);
+      $('stat-balance').textContent = fmtINR(balance);
+      $('stat-donors').textContent = verified.length;
+      $('goal-text').textContent = `${fmtINR(totalDon)} / ${fmtINR(target)} (${pct}%)`;
+      $('goal-bar').style.width = pct + '%';
 
-      document.getElementById('recent-donations-body').innerHTML = verified.slice(0, 5).map(d =>
-        `<tr><td>${d.date || '-'}</td><td class="fw-bold">${getHonorific(d.gender)} ${d.name}</td><td style="color:var(--success);font-weight:700;">${fmtINR(d.amount)}</td></tr>`
-      ).join('') || '<tr><td colspan="3" class="text-muted">कोई डेटा नहीं</td></tr>';
+      $('recent-donations-body').innerHTML = verified.slice(0, 5).map((d) => `
+        <tr>
+          <td>${d.date || '-'}</td>
+          <td class="fw-bold">${getHonorific(d.gender)} ${d.name}</td>
+          <td style="color:var(--success);font-weight:700;">${fmtINR(d.amount)}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="3" class="text-muted">कोई डेटा नहीं</td></tr>';
 
-      document.getElementById('active-works-preview').innerHTML = appState.works.slice(0, 3).map(w => `
+      $('active-works-preview').innerHTML = appState.works.slice(0, 3).map((w) => `
         <div style="margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;font-size:13.5px;font-weight:700;">
             <span>${w.title}</span><span>${w.progress}%</span>
           </div>
-          <div class="progress-track" style="height:10px;"><div class="progress-fill" style="width:${w.progress}%"></div></div>
+          <div class="progress-track" style="height:10px;">
+            <div class="progress-fill" style="width:${w.progress}%"></div>
+          </div>
         </div>
       `).join('') || '<p class="text-muted">कोई निर्माण कार्य दर्ज नहीं है।</p>';
 
@@ -1627,11 +1841,12 @@
     }
 
     function renderDonations() {
-      const q = (document.getElementById('donation-search').value || '').toLowerCase();
-      const rows = appState.donations.filter(d =>
+      const q = ($('donation-search').value || '').toLowerCase();
+      const rows = appState.donations.filter((d) =>
         (d.name || '').toLowerCase().includes(q) || (d.receipt || '').toLowerCase().includes(q)
       );
-      document.getElementById('donations-table-body').innerHTML = rows.map(d => `
+
+      $('donations-table-body').innerHTML = rows.map((d) => `
         <tr>
           <td>${d.date || '-'}</td>
           <td class="fw-bold">${getHonorific(d.gender)} ${d.name}</td>
@@ -1648,7 +1863,7 @@
     }
 
     function renderExpenses() {
-      document.getElementById('expenses-table-body').innerHTML = appState.expenses.map(e => `
+      $('expenses-table-body').innerHTML = appState.expenses.map((e) => `
         <tr>
           <td>${e.date || '-'}</td>
           <td><span class="pill pill-neutral">${e.category}</span></td>
@@ -1662,9 +1877,9 @@
     }
 
     function renderWorks() {
-      document.getElementById('works-list').innerHTML = appState.works.map(w => `
+      $('works-list').innerHTML = appState.works.map((w) => `
         <div class="card" style="margin-bottom:0;">
-          ${w.photo ? `<img src="${w.photo}" alt="${w.title}" class="work-photo" />` : ''}
+          ${w.photo ? `<img src="${w.photo}" alt="${w.title}" class="work-photo" loading="lazy" />` : ''}
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
             <strong style="font-size:15px;">${w.title}</strong>
             <span class="pill ${w.progress >= 100 ? 'pill-success' : 'pill-warning'}">${w.status}</span>
@@ -1679,19 +1894,21 @@
     }
 
     function renderMembers() {
-      document.getElementById('members-list').innerHTML = appState.members.map(m => `
+      $('members-list').innerHTML = appState.members.map((m) => `
         <div class="card" style="margin-bottom:0;text-align:center;">
           <div style="font-size:32px;margin-bottom:6px;">🙏</div>
           <div class="fw-bold" style="font-size:16px;">${m.name}</div>
           <div style="margin:6px 0;"><span class="pill pill-warning">${m.role}</span></div>
-          ${(m.public_contact && m.phone) ? `<div style="font-size:13px;color:var(--primary);font-weight:700;">📞 ${m.phone}</div>` : '<div class="text-muted" style="font-size:12px;">संपर्क निजी</div>'}
+          ${(m.public_contact && m.phone)
+            ? `<div style="font-size:13px;color:var(--primary);font-weight:700;">📞 ${m.phone}</div>`
+            : '<div class="text-muted" style="font-size:12px;">संपर्क निजी</div>'}
           <button class="btn btn-danger btn-sm admin-only ${userRole === 'public' ? 'hidden' : ''}" style="margin-top:10px;" onclick="deleteItem('members','${m.id}')">हटाएं</button>
         </div>
       `).join('') || '<p class="text-muted">कोई सदस्य सूचीबद्ध नहीं है।</p>';
     }
 
     function renderMeetings() {
-      document.getElementById('meetings-list').innerHTML = appState.meetings.map(mt => `
+      $('meetings-list').innerHTML = appState.meetings.map((mt) => `
         <div class="card" style="margin-bottom:12px;">
           <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
             <strong>📅 ${mt.date} • 📍 ${mt.location}</strong>
@@ -1704,7 +1921,7 @@
     }
 
     function renderNotices() {
-      document.getElementById('notices-list').innerHTML = appState.notices.map(nt => `
+      $('notices-list').innerHTML = appState.notices.map((nt) => `
         <div class="card" style="margin-bottom:0;">
           <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
             <span class="pill pill-warning">${nt.category}</span>
@@ -1719,68 +1936,74 @@
 
     function renderSettingsInputs() {
       const s = appState.settings;
-      document.getElementById('set-name').value = s.name || '';
-      document.getElementById('set-loc').value = s.location || '';
-      document.getElementById('set-target').value = s.targetBudget || 500000;
-      document.getElementById('set-phone').value = s.phone || '';
-      document.getElementById('set-president').value = s.president || '';
-      document.getElementById('set-secretary').value = s.secretary || '';
-      document.getElementById('set-treasurer').value = s.treasurer || '';
-      document.getElementById('set-address').value = s.address || '';
+      $('set-name').value = s.name || '';
+      $('set-loc').value = s.location || '';
+      $('set-target').value = s.targetBudget || 500000;
+      $('set-phone').value = s.phone || '';
+      $('set-president').value = s.president || '';
+      $('set-secretary').value = s.secretary || '';
+      $('set-treasurer').value = s.treasurer || '';
+      $('set-address').value = s.address || '';
     }
 
+    // =========================================================================
+    // 10. CERTIFICATES (PNG, PDF, WHATSAPP)
+    // =========================================================================
     function renderCertificateSelector() {
-      const verified = appState.donations.filter(d => d.verified !== false);
-      const sel = document.getElementById('cert-donor-select');
-      sel.innerHTML = verified.map(d => `<option value="${d.id}">${d.name} (${fmtINR(d.amount)})</option>`).join('');
+      const verified = appState.donations.filter((d) => d.verified !== false);
+      const sel = $('cert-donor-select');
+      sel.innerHTML = verified.map((d) => `<option value="${d.id}">${d.name} (${fmtINR(d.amount)})</option>`).join('');
       onCertDonorChange();
     }
 
     function onCertDonorChange() {
-      const id = document.getElementById('cert-donor-select').value;
-      const d = appState.donations.find(x => x.id === id);
-      if (d) {
-        document.getElementById('cert-honorific-select').value = getHonorific(d.gender);
-      }
+      const id = $('cert-donor-select').value;
+      const d = appState.donations.find((x) => x.id === id);
+      if (d) $('cert-honorific-select').value = getHonorific(d.gender);
       renderCertificate();
     }
 
     function renderCertificate() {
-      const id = document.getElementById('cert-donor-select').value;
-      const d = appState.donations.find(x => x.id === id);
-      const honorific = document.getElementById('cert-honorific-select').value || 'श्री';
+      const id = $('cert-donor-select').value;
+      const d = appState.donations.find((x) => x.id === id);
+      const honorific = $('cert-honorific-select').value || 'श्री';
       const s = appState.settings;
-      document.getElementById('cert-org-name').textContent = s.name || 'देवी मंदिर निर्माण समिति';
-      document.getElementById('cert-org-loc').textContent = 'स्थान: ' + (s.location || 'बाघाकोल (बेला बिगहा)');
-      document.getElementById('cert-sig-president').textContent = (s.president || 'अध्यक्ष') + ' (अध्यक्ष)';
-      document.getElementById('cert-sig-secretary').textContent = (s.secretary || 'सचिव') + ' (सचिव)';
-      document.getElementById('cert-sig-treasurer').textContent = (s.treasurer || 'कोषाध्यक्ष') + ' (कोषाध्यक्ष)';
+
+      $('cert-org-name').textContent = s.name || 'देवी मंदिर निर्माण समिति';
+      $('cert-org-loc').textContent = 'स्थान: ' + (s.location || 'बाघाकोल (बेला बिगहा)');
+      $('cert-sig-president').textContent = (s.president || 'अध्यक्ष') + ' (अध्यक्ष)';
+      $('cert-sig-secretary').textContent = (s.secretary || 'सचिव') + ' (सचिव)';
+      $('cert-sig-treasurer').textContent = (s.treasurer || 'कोषाध्यक्ष') + ' (कोषाध्यक्ष)';
+
       if (!d) return;
-      document.getElementById('cert-donor-full').textContent = `${honorific} ${d.name}`;
-      document.getElementById('cert-amount').textContent = fmtINR(d.amount);
-      document.getElementById('cert-amount-words').textContent = numToHindiWords(d.amount);
-      document.getElementById('cert-receipt').textContent = d.receipt || '-';
-      document.getElementById('cert-date').textContent = d.date || '-';
+      $('cert-donor-full').textContent = `${honorific} ${d.name}`;
+      $('cert-amount').textContent = fmtINR(d.amount);
+      $('cert-amount-words').textContent = numToHindiWords(d.amount);
+      $('cert-receipt').textContent = d.receipt || '-';
+      $('cert-date').textContent = d.date || '-';
     }
 
     async function downloadCertificatePNG() {
-      const area = document.getElementById('certificate-print-area');
+      const area = $('certificate-print-area');
       const canvas = await html2canvas(area, { scale: 2, useCORS: true });
       const link = document.createElement('a');
-      link.download = `Certificate_${document.getElementById('cert-donor-full').textContent.replace(/\s+/g,'_')}.png`;
+      link.download = `Certificate_${$('cert-donor-full').textContent.replace(/\s+/g, '_')}.png`;
       link.href = canvas.toDataURL('image/png');
       link.click();
     }
 
     function shareCertificateWhatsApp() {
-      const fullName = document.getElementById('cert-donor-full').textContent;
-      const amt = document.getElementById('cert-amount').textContent;
+      const fullName = $('cert-donor-full').textContent;
+      const amt = $('cert-amount').textContent;
       const msg = `🙏 *${appState.settings.name} - ${appState.settings.location}* 🙏\n\n॥ ॐ श्री सरस्वती नमः ॥\nआदरणीय *${fullName}* जी,\nमंदिर निर्माण कार्य हेतु आपके *${amt}* के पावन दान के लिए समिति आपका हृदय से आभार व्यक्त करती है।`;
       window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
+    // =========================================================================
+    // 11. AI ASSISTANT & REPORTS
+    // =========================================================================
     function appendChat(role, text) {
-      const box = document.getElementById('ai-chat-box');
+      const box = $('ai-chat-box');
       const el = document.createElement('div');
       el.className = `chat-msg ${role}`;
       el.textContent = text;
@@ -1789,27 +2012,40 @@
     }
 
     async function generateAIHealthReport() {
-      const totalDon = appState.donations.filter(d => d.verified !== false).reduce((s, d) => s + Number(d.amount || 0), 0);
+      const totalDon = appState.donations.filter((d) => d.verified !== false).reduce((s, d) => s + Number(d.amount || 0), 0);
       const totalExp = appState.expenses.reduce((s, e) => s + Number(e.amount || 0), 0);
       const bal = totalDon - totalExp;
       const target = appState.settings.targetBudget || 500000;
       const pct = Math.round((totalDon / target) * 100);
-      const report = `📊 *AI वित्तीय स्वास्थ्य रिपोर्ट (बाघाकोल)*\n\n• कुल सत्यापित चंदा: ${fmtINR(totalDon)} (${pct}% लक्ष्य पूर्ण)\n• कुल खर्च: ${fmtINR(totalExp)}\n• वर्तमान उपलब्ध शेष: ${fmtINR(bal)}\n• सक्रिय निर्माण कार्य: ${appState.works.length}\n\nसुझाव: शेष लक्ष्य ${fmtINR(Math.max(0, target - totalDon))} की पूर्ति के लिए आगामी बैठक में दानदाताओं को डिजिटल आभार पत्र WhatsApp पर भेजें।`;
+
+      const report =
+        `📊 *AI वित्तीय स्वास्थ्य रिपोर्ट (बाघाकोल)*\n\n` +
+        `• कुल सत्यापित चंदा: ${fmtINR(totalDon)} (${pct}% लक्ष्य पूर्ण)\n` +
+        `• कुल खर्च: ${fmtINR(totalExp)}\n` +
+        `• वर्तमान उपलब्ध शेष: ${fmtINR(bal)}\n` +
+        `• सक्रिय निर्माण कार्य: ${appState.works.length}\n\n` +
+        `सुझाव: शेष लक्ष्य ${fmtINR(Math.max(0, target - totalDon))} की पूर्ति के लिए आगामी बैठक में दानदाताओं को डिजिटल आभार पत्र WhatsApp पर भेजें।`;
+
       appendChat('ai', report);
     }
 
     async function sendAIChat() {
-      const inp = document.getElementById('ai-prompt');
+      const inp = $('ai-prompt');
       const prompt = inp.value.trim();
       if (!prompt) return;
       inp.value = '';
       appendChat('user', prompt);
+
       try {
         const { data, error } = await sb.functions.invoke('mandir-ai', {
           body: { prompt, context: sanitizeForPublic(appState) }
         });
-        if (!error && data?.reply) { appendChat('ai', data.reply); return; }
+        if (!error && data?.reply) {
+          appendChat('ai', data.reply);
+          return;
+        }
       } catch (_) {}
+
       generateAIHealthReport();
     }
 
@@ -1817,15 +2053,16 @@
       let csv = '\ufeff';
       if (type === 'donations') {
         csv += 'तारीख,संबोधन,नाम,राशि,रसीद संख्या,माध्यम,सत्यापित\n';
-        appState.donations.forEach(d => {
+        appState.donations.forEach((d) => {
           csv += `"${d.date || ''}","${getHonorific(d.gender)}","${d.name || ''}",${d.amount || 0},"${d.receipt || ''}","${d.method || ''}","${d.verified !== false ? 'हाँ' : 'नहीं'}"\n`;
         });
       } else {
         csv += 'तारीख,श्रेणी,विवरण,राशि\n';
-        appState.expenses.forEach(e => {
+        appState.expenses.forEach((e) => {
           csv += `"${e.date || ''}","${e.category || ''}","${(e.description || '').replace(/"/g, '""')}",${e.amount || 0}\n`;
         });
       }
+
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1850,17 +2087,26 @@
           const parsed = JSON.parse(e.target.result);
           appState = mergeDbStates(parsed, appState);
           saveCloudData();
-        } catch { showToast('अमान्य JSON फ़ाइल'); }
+        } catch {
+          showToast('अमान्य JSON फ़ाइल');
+        }
       };
       reader.readAsText(file);
     }
 
+    // =========================================================================
+    // 12. APP INITIALIZATION
+    // =========================================================================
     (async function init() {
-      const { data: { session } } = await sb.auth.getSession();
-      currentUser = session?.user || null;
-      await resolveUserRole();
-      await loadCloudData();
-      initRealtime();
+      try {
+        const { data: { session } } = await sb.auth.getSession();
+        currentUser = session?.user || null;
+        await resolveUserRole();
+        await loadCloudData();
+        initRealtime();
+      } catch (err) {
+        console.error('Initialization error:', err);
+      }
     })();
   </script>
 </body>
