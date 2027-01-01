@@ -446,6 +446,34 @@
       font-size: 18px;
     }
 
+    /* Auth Tabs (Login / Signup) */
+    .auth-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      background: #f5efe4;
+      padding: 5px;
+      border-radius: 10px;
+    }
+    .auth-tab {
+      flex: 1;
+      min-height: 40px;
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .auth-tab.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 2px 8px rgba(31, 26, 20, 0.08);
+    }
+
     /* Responsive Royal Heritage A4 Certificate */
     .cert-stage {
       width: 100%;
@@ -720,7 +748,7 @@
         <div class="header-right">
           <span class="sync-pill"><span class="sync-dot"></span> लाइव सिंक</span>
           <span class="role-badge" id="role-badge">🌐 सार्वजनिक दर्शक</span>
-          <button class="btn btn-outline btn-sm" id="auth-btn" onclick="openAuthModal()">लॉगिन</button>
+          <button class="btn btn-outline btn-sm" id="auth-btn" onclick="openAuthModal()">लॉगिन / साइनअप</button>
         </div>
       </header>
 
@@ -1038,20 +1066,64 @@
     <button class="bnav-btn" onclick="toggleSidebar(true)"><span class="bnav-icon">☰</span>मेनू</button>
   </nav>
 
-  <!-- Modals -->
+  <!-- Auth Modal (Login & User Signup) -->
   <div class="modal-overlay" id="auth-modal">
-    <div class="modal-box" style="max-width:420px;">
-      <div class="modal-head"><h3>🔐 एडमिन लॉगिन</h3><button class="modal-close" onclick="closeModal('auth-modal')">×</button></div>
-      <div class="form-group"><label>ईमेल (Email)</label><input type="email" id="login-email" placeholder="example@gmail.com" /></div>
-      <div class="form-group">
-        <label>पासवर्ड (Password)</label>
-        <div class="password-wrap">
-          <input type="password" id="login-password" placeholder="••••••••" />
-          <button type="button" class="pw-toggle" onclick="togglePasswordVisibility()">👁️</button>
-        </div>
+    <div class="modal-box" style="max-width:440px;">
+      <div class="modal-head">
+        <h3 id="auth-modal-title">🔐 लॉगिन करें</h3>
+        <button class="modal-close" onclick="closeModal('auth-modal')">×</button>
       </div>
-      <button class="btn btn-primary" style="width:100%;" onclick="handleLogin()">लॉगिन करें</button>
+
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="tab-btn-login" onclick="switchAuthTab('login')">लॉगिन</button>
+        <button type="button" class="auth-tab" id="tab-btn-signup" onclick="switchAuthTab('signup')">नया खाता (Signup)</button>
+      </div>
+
+      <!-- Login Form -->
+      <div id="auth-login-form">
+        <div class="form-group">
+          <label>ईमेल (Email)</label>
+          <input type="email" id="login-email" placeholder="example@gmail.com" />
+        </div>
+        <div class="form-group">
+          <label>पासवर्ड (Password)</label>
+          <div class="password-wrap">
+            <input type="password" id="login-password" placeholder="••••••••" />
+            <button type="button" class="pw-toggle" onclick="togglePasswordVisibility('login-password')">👁️</button>
+          </div>
+        </div>
+        <button class="btn btn-primary" style="width:100%;" onclick="handleLogin()">लॉगिन करें</button>
+      </div>
+
+      <!-- Signup Form -->
+      <div id="auth-signup-form" class="hidden">
+        <div class="form-group">
+          <label>पूरा नाम (Full Name) *</label>
+          <input type="text" id="signup-name" placeholder="जैसे: राहुल कुमार" />
+        </div>
+        <div class="form-group">
+          <label>ईमेल (Email) *</label>
+          <input type="email" id="signup-email" placeholder="example@gmail.com" />
+        </div>
+        <div class="form-group">
+          <label>पासवर्ड (Password) *</label>
+          <div class="password-wrap">
+            <input type="password" id="signup-password" placeholder="कम से कम 6 अक्षर" />
+            <button type="button" class="pw-toggle" onclick="togglePasswordVisibility('signup-password')">👁️</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>पासवर्ड की पुष्टि करें (Confirm Password) *</label>
+          <div class="password-wrap">
+            <input type="password" id="signup-confirm" placeholder="पासवर्ड दोबारा लिखें" />
+            <button type="button" class="pw-toggle" onclick="togglePasswordVisibility('signup-confirm')">👁️</button>
+          </div>
+        </div>
+        <button class="btn btn-gold" style="width:100%;" onclick="handleSignup()">✨ नया खाता बनाएं</button>
+      </div>
+
       <p id="auth-error" style="color:var(--danger);font-size:13px;margin-top:10px;"></p>
+      <p id="auth-success" style="color:var(--success);font-size:13px;margin-top:10px;font-weight:600;"></p>
     </div>
   </div>
 
@@ -1497,14 +1569,25 @@
     }
 
     // =========================================================================
-    // 6. AUTHENTICATION & ROLE MANAGEMENT
+    // 6. AUTHENTICATION (LOGIN & USER SIGNUP) & ROLE MANAGEMENT
     // =========================================================================
-    function togglePasswordVisibility() {
-      const inp = $('login-password');
-      inp.type = inp.type === 'password' ? 'text' : 'password';
+    function togglePasswordVisibility(inputId = 'login-password') {
+      const inp = $(inputId);
+      if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
     }
 
-    function openAuthModal() {
+    function switchAuthTab(mode) {
+      const isLogin = mode === 'login';
+      $('auth-login-form').classList.toggle('hidden', !isLogin);
+      $('auth-signup-form').classList.toggle('hidden', isLogin);
+      $('tab-btn-login').classList.toggle('active', isLogin);
+      $('tab-btn-signup').classList.toggle('active', !isLogin);
+      $('auth-modal-title').textContent = isLogin ? '🔐 लॉगिन करें' : '✨ नया खाता बनाएं';
+      $('auth-error').textContent = '';
+      $('auth-success').textContent = '';
+    }
+
+    function openAuthModal(defaultMode = 'login') {
       if (currentUser) {
         sb.auth.signOut().then(() => {
           currentUser = null;
@@ -1515,6 +1598,7 @@
         });
         return;
       }
+      switchAuthTab(defaultMode);
       $('auth-modal').classList.add('show');
     }
 
@@ -1522,7 +1606,9 @@
       const email = $('login-email').value.trim();
       const password = $('login-password').value;
       const errEl = $('auth-error');
+      const okEl = $('auth-success');
       errEl.textContent = '';
+      okEl.textContent = '';
 
       if (!email || !password) {
         errEl.textContent = 'कृपया ईमेल और पासवर्ड दर्ज करें।';
@@ -1540,6 +1626,56 @@
       closeModal('auth-modal');
       await loadCloudData();
       showToast('स्वागत है!');
+    }
+
+    async function handleSignup() {
+      const fullName = $('signup-name').value.trim();
+      const email = $('signup-email').value.trim();
+      const password = $('signup-password').value;
+      const confirmPw = $('signup-confirm').value;
+      const errEl = $('auth-error');
+      const okEl = $('auth-success');
+
+      errEl.textContent = '';
+      okEl.textContent = '';
+
+      if (!fullName || !email || !password) {
+        errEl.textContent = 'कृपया नाम, ईमेल और पासवर्ड भरें।';
+        return;
+      }
+      if (password.length < 6) {
+        errEl.textContent = 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।';
+        return;
+      }
+      if (password !== confirmPw) {
+        errEl.textContent = 'दोनों पासवर्ड मेल नहीं खा रहे हैं।';
+        return;
+      }
+
+      const { data, error } = await sb.auth.signUp({
+        email,
+        password,
+        options: {
+          data: { full_name: fullName }
+        }
+      });
+
+      if (error) {
+        errEl.textContent = 'साइनअप विफल: ' + error.message;
+        return;
+      }
+
+      if (!data.session) {
+        okEl.textContent = '✅ खाता बन गया! कृपया अपना ईमेल (Inbox/Spam) चेक करके लिंक वेरिफाई करें, फिर लॉगिन करें।';
+        showToast('ईमेल वेरिफिकेशन लिंक भेजा गया है!');
+        return;
+      }
+
+      currentUser = data.user;
+      await resolveUserRole();
+      closeModal('auth-modal');
+      await loadCloudData();
+      showToast('✅ आपका नया खाता बन गया और लॉगिन सफल रहा!');
     }
 
     async function resolveUserRole() {
@@ -1588,7 +1724,7 @@
         sText.textContent = '🌐 सार्वजनिक दर्शक';
       }
 
-      authBtn.textContent = currentUser ? 'लॉगआउट' : 'लॉगिन';
+      authBtn.textContent = currentUser ? 'लॉगआउट' : 'लॉगिन / साइनअप';
       document.querySelectorAll('.admin-only').forEach((el) => el.classList.toggle('hidden', userRole === 'public'));
       document.querySelectorAll('.super-only').forEach((el) => el.classList.toggle('hidden', userRole !== 'master_admin'));
     }
